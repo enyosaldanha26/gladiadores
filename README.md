@@ -6,12 +6,13 @@ Adaptação web fiel do jogo de tabuleiro **Gladiadores**, implementada em HTML,
 
 ## Recursos
 
-- **3 a 4 jogadores**:
+- **2 a 4 jogadores**:
   - **4 jogadores**: baralho completo de 50 cartas (4 naipes de armas de 1 a 10 — Gládio, Tridente, Mangual e Machado —, 6 cartas de Arma Danificada e 4 Leões), 12 cartas por jogador e 4 rodadas.
   - **3 jogadores**: 41 cartas (sem as cartas de valor 2 e 3 e com 3 Leões), 13 cartas por jogador e 3 rodadas.
+  - **2 jogadores (Duelo Completo)**: 41 cartas (mesmo baralho de 3J), 13 cartas para cada jogador, 13 cartas no **Monte do Coliseu** (que abre cada batalha com uma carta visível sem definir o naipe líder — mas quando vence uma vaza, retorna definindo o naipe líder na próxima batalha) e 4 rodadas alternadas. Consulte também o manual ilustrado em [`manual-2-jogadores.html`](manual-2-jogadores.html) ([versão online com impressão/PDF](https://enyosaldanha26.github.io/gladiadores/manual-2-jogadores.html)).
 - **Tabuleiros Lado A & Lado B**:
   - **Lado A — Maioria nos Naipes**: avance e recue nas 4 trilhas de armas e pontue por posição final.
-  - **Lado B — Corrida de Glória**: equilibre naipes ou foque em um só; vence ao atingir 15 pts (3J) / 20 pts (4J) ou ao fim das rodadas.
+  - **Lado B — Corrida de Glória**: equilibre naipes ou foque em um só; vence ao atingir 15 pts (3J) / 20 pts (2J e 4J) ou ao fim das rodadas.
 - **Modos de Jogo**:
   - **Solo vs Bots**: enfrente bots com perfis *Estratégico* e *Casual*.
   - **Passar e Jogar**: partidas presenciais no mesmo dispositivo com cortina de privacidade entre turnos.
@@ -39,7 +40,7 @@ Em seguida, acesse `http://localhost:8000`.
 
 ## Testes automatizados
 
-A suíte possui **22 testes automatizados** cobrindo regras oficiais, casos de borda e *fuzzing* de 100 partidas IA vs IA:
+A suíte possui **30 testes automatizados** cobrindo regras oficiais, o modo competitivo de 2 jogadores, casos de borda e *fuzzing* de 200 partidas IA vs IA (100 em 3J/4J e 100 em 2J):
 
 - **Windows (Chrome/Edge headless):**
   ```powershell
@@ -52,6 +53,7 @@ A suíte possui **22 testes automatizados** cobrindo regras oficiais, casos de b
 ```text
 .
 ├── index.html               # Página principal (menu + mesa de jogo)
+├── manual-2-jogadores.html  # Manual ilustrado do Modo 2 Jogadores (imprimível/PDF)
 ├── Jogar Gladiadores.bat    # Inicializador local para Windows
 ├── assets/                  # Imagens de cartas, tabuleiros e interface
 ├── scripts/                 # Scripts auxiliares (servidor local, testes e extração)

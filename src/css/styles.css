@@ -382,7 +382,7 @@ button {
 
 .segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
@@ -487,6 +487,38 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   padding: 6px 10px;
+}
+
+.seat-row.is-coliseu-preview {
+  grid-template-columns: auto 1fr auto;
+  background: rgba(234, 179, 73, 0.08);
+  border: 1px dashed rgba(234, 179, 73, 0.34);
+}
+
+.seat-coliseu-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.seat-coliseu-info strong {
+  font-size: 0.88rem;
+  color: var(--gold-bright);
+}
+
+.seat-coliseu-info span {
+  font-size: 0.75rem;
+  color: #d6c6ab;
+}
+
+.seat-coliseu-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #eadcc4;
 }
 
 .seat-badge {
@@ -696,7 +728,7 @@ button {
 }
 
 .board-3p-mask::after {
-  content: '3J';
+  content: attr(data-label);
   position: absolute;
   top: 50%;
   left: 50%;
@@ -746,6 +778,28 @@ button {
 .player-box.is-viewer {
   background: rgba(30, 21, 14, 0.93);
   border-color: rgba(234, 179, 73, 0.38);
+}
+
+.player-box.is-coliseu {
+  background: rgba(28, 21, 15, 0.88);
+  border-color: rgba(218, 174, 96, 0.34);
+  border-style: dashed;
+}
+
+.coliseu-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(234, 179, 73, 0.16);
+  border: 1px solid rgba(234, 179, 73, 0.42);
+  color: var(--gold-bright);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .player-box.is-turn {

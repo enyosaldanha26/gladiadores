@@ -592,6 +592,284 @@
         });
       });
 
+      // 6. Modo Competitivo 2 Jogadores (Duelo no Coliseu)
+      test('Setup 2 jogadores: 41 cartas, 13 cada + Coliseu (1 aberta, 12 no monte) + 2 fora, 4 rodadas', function () {
+        var s = E.createGame({
+          numPlayers: 2,
+          boardSide: 'A',
+          rng: mulberry32(2026),
+          players: [
+            { name: 'J1', color: 'cinza', isHuman: true },
+            { name: 'J2', color: 'laranja', isHuman: false }
+          ]
+        });
+        assertEqual(s.numPlayers, 2, 'numPlayers');
+        assertEqual(s.isTwoPlayer, true, 'isTwoPlayer');
+        assertEqual(s.coliseuIdx, 2, 'coliseuIdx');
+        assertEqual(s.players.length, 3, '3 participantes na mesa (2 jogadores + Coliseu)');
+        assertEqual(s.totalRounds, 4, '4 rodadas em 2J');
+        assertEqual(s.sideBTarget, 20, 'meta Lado B = 20');
+        assertEqual(s.unusedCards.length, 2, '2 cartas fora');
+        assertEqual(s.players[0].hand.length, 13, 'J1 13 cartas');
+        assertEqual(s.players[1].hand.length, 13, 'J2 13 cartas');
+        assertEqual(s.players[2].isColiseu, true, 'players[2] e o Coliseu');
+        assertEqual(s.players[2].color, 'branco', 'Coliseu recebe cor livre');
+        assertEqual(s.players[2].hand.length, 12, 'Coliseu 12 restantes no monte');
+        assertEqual(s.arena.length, 1, '1 carta do Coliseu aberta na arena');
+        assertEqual(s.arena[0].playerIdx, 2, 'arena[0] pertence ao Coliseu');
+        assertEqual(s.leadSuit, null, 'carta aberta do Coliseu nao define naipe lider');
+        assert(s.firstPlayerIdx === 0 || s.firstPlayerIdx === 1, 'primeiro jogador e um competidor');
+        assert(E.countAllCardsInState(s).valid, 'conservacao 2p');
+      });
+
+      test('Batalha 2J: Lider define naipe, 1 vence 10 contra Coliseu e vitoria do Coliseu passa lideranca', function () {
+        var s = makeCustomState(2, 'A', [
+          [card('gladio', 1), card('machado', 4), card('tridente', 5), card('mangual', 4)],
+          [card('gladio', 9), card('machado', 5), card('tridente', 6), card('mangual', 5)]
+        ]);
+        s.players[2].hand = [card('gladio', 10), C.getCardById('GL047'), card('gladio', 6), card('tridente', 7)];
+        E.revealColiseuCardForBattle(s);
+        assertEqual(s.arena.length, 1);
+        assertEqual(s.leadSuit, null, '10 de Gladio do Coliseu nao define naipe lider');
+
+        // J1 lidera com 1 de Gladio, J2 segue com 9 de Gladio -> 1 vence 10!
+        E.playCard(s, 0, card('gladio', 1).id, null);
+        assertEqual(s.leadSuit, 'gladio', 'Lider definiu gladio');
+        E.playCard(s, 1, card('gladio', 9).id, null);
+        assertEqual(s.pendingResolution.winnerIdx, 0, 'J1 vence 10 do Coliseu com 1 de Gladio');
+        assertEqual(s.pendingResolution.winReason, 'one_beats_ten');
+        E.finalizeBattle(s);
+        assertEqual(s.players[0].playArea.gladio.length, 3, 'J1 coletou 1, 9 e 10 de Gladio');
+        assertEqual(s.leaderIdx, 0, 'J1 continua lider');
+
+        // Batalha 2: finalizeBattle ja revelou o Leao (GL047) do Coliseu; jogadores jogam combate
+        assertEqual(s.arena.length, 1, 'GL047 revelado automaticamente para Batalha 2');
+        E.playCard(s, 0, card('machado', 4).id, null);
+        E.playCard(s, 1, card('machado', 5).id, null);
+        assertEqual(s.pendingResolution.winnerIdx, 2, 'Coliseu venceu com Leao');
+        E.finalizeBattle(s);
+        assertEqual(s.players[2].playArea.machado.length, 2, 'Coliseu coletou machado para sua area');
+        assertEqual(s.leaderIdx, 1, 'vitoria do Coliseu passa lideranca para o outro jogador (J2)');
+        assertEqual(s.coliseuLeadsBattle, true, 'coliseuLeadsBattle ativo apos vitoria do Coliseu');
+        assertEqual(s.leadSuit, 'gladio', 'carta revelada do Coliseu (gladio 6) define o naipe lider');
+
+        // Batalha 3: J2 deve seguir Gladio se tiver Gladio; J1 tambem tem apenas tridente/mangual
+        s.players[1].hand.push(card('gladio', 8));
+        assert(E.getCardPlayRestriction(s, 1, card('tridente', 6).id) !== null, 'J2 obrigado a seguir gladio ditado pelo Coliseu');
+        E.playCard(s, 1, card('gladio', 8).id, null);
+        E.playCard(s, 0, card('mangual', 4).id, null);
+        assertEqual(s.pendingResolution.winnerIdx, 1, 'J2 vence com 8 de Gladio');
+        E.finalizeBattle(s);
+        assertEqual(s.coliseuLeadsBattle, false, 'coliseuLeadsBattle resetado apos vitoria de jogador');
+        assertEqual(s.leadSuit, null, 'nova carta do Coliseu nao define naipe apos vitoria de jogador');
+      });
+
+      test('Batalha 2J: Arma Danificada do Coliseu, Leao de jogador e escolha de carta extra (Etapa 4)', function () {
+        var dmgCol = damagedBetween('tridente', 'machado');
+        var s = makeCustomState(2, 'A', [
+          [card('gladio', 8), card('tridente', 5)],
+          [card('machado', 9), card('tridente', 4)]
+        ]);
+        s.players[2].hand = [dmgCol, card('gladio', 6)];
+        E.revealColiseuCardForBattle(s, 'machado');
+        assertEqual(s.arena[0].declaredSuit, 'machado');
+        assertEqual(s.leadSuit, null);
+
+        // J1 lidera Gladio 8; J2 sem Gladio joga Machado 9 -> J1 vence, mas Arma Danificada do Coliseu elimina Machado 9!
+        E.playCard(s, 0, card('gladio', 8).id, null);
+        E.playCard(s, 1, card('machado', 9).id, null);
+        assertEqual(s.pendingResolution.winnerIdx, 0);
+        assertEqual(s.pendingResolution.eliminations[0].eliminatedCard.id, card('machado', 9).id);
+        E.finalizeBattle(s);
+        assertEqual(s.players[0].playArea.gladio.length, 1);
+        assertEqual(s.players[0].playArea.machado.length, 0);
+
+        // Escolha offsuit com 2 cartas de naipes diferentes (1 do Coliseu + 1 do rival)
+        var s2 = makeCustomState(2, 'A', [
+          [card('gladio', 7), card('tridente', 4)],
+          [card('mangual', 9), card('tridente', 5)]
+        ]);
+        s2.players[2].hand = [card('machado', 8), card('gladio', 6)];
+        E.revealColiseuCardForBattle(s2);
+        E.playCard(s2, 0, card('gladio', 7).id, null);
+        E.playCard(s2, 1, card('mangual', 9).id, null);
+        assertEqual(s2.phase, 'CHOOSE_OFFSUIT_CARD', 'J1 escolhe entre 8 de Machado (Coliseu) e 9 de Mangual (J2)');
+        assertEqual(s2.pendingResolution.offSuitCards.length, 2);
+        E.chooseOffsuitCard(s2, 0, card('mangual', 9).id);
+        E.finalizeBattle(s2);
+        assertEqual(s2.players[0].playArea.gladio.length, 1);
+        assertEqual(s2.players[0].playArea.mangual.length, 1);
+      });
+
+      test('Pontuacao 2J Lado A e Lado B: Coliseu disputa Lado A sem vencer e fica neutro no Lado B', function () {
+        // Lado A: mesmo se o Coliseu tiver mais pontos que os 2 jogadores, o vencedor e um dos competidores
+        var sA = makeCustomState(2, 'A', [[], []]);
+        sA.players[0].tracksA = { gladio: 8, tridente: 6, mangual: 6, machado: 6 }; // 3 + 2 + 2 + 2 = 9 pts
+        sA.players[1].tracksA = { gladio: 5, tridente: 6, mangual: 6, machado: 6 }; // 2 + 2 + 2 + 2 = 8 pts (diff pelo Coliseu!)
+        sA.players[2].tracksA = { gladio: 10, tridente: 10, mangual: 10, machado: 10 }; // 5+5+5+5 = 20 pts (neutro)
+        var stA = E.computeFinalStandings(sA);
+        assertEqual(stA.rows.length, 2, 'apenas 2 competidores no podio');
+        assertEqual(stA.allRows.length, 3, 'allRows inclui Coliseu');
+        assertEqual(stA.winners.length, 1);
+        assertEqual(stA.winners[0], 0, 'J1 vence gracas a posicao intermediaria ocupada pelo Coliseu');
+
+        // Lado B: Coliseu com muitas cartas nao pontua, nao define Caso D e nao atinge meta 20
+        var sB = makeCustomState(2, 'B', [[], []], [
+          { gladio: [card('gladio', 4), card('gladio', 5)] }, // +2
+          {}, // Caso D -> iguala J1 (+2), NAO o Coliseu (+6)
+          {
+            tridente: [
+              card('tridente', 4), card('tridente', 5), card('tridente', 6),
+              card('tridente', 7), card('tridente', 8), card('tridente', 9)
+            ]
+          }
+        ]);
+        sB.players[2].trackB = 19;
+        var sumB = E.scoreRound(sB);
+        assertEqual(sumB.playerEntries.length, 2, 'apenas 2 entradas no Lado B');
+        assertEqual(sumB.playerEntries[1].delta, 2, 'Caso D ignora area do Coliseu');
+        assertEqual(sumB.triggersGameOver, false, 'Coliseu nao dispara fim de jogo no Lado B');
+      });
+
+      test('Alternancia de Primeiro Jogador em 2J (0 -> 1 -> 0 -> 1) nas 4 rodadas', function () {
+        var s = E.createGame({ numPlayers: 2, boardSide: 'A', firstPlayerIdx: 0, rng: mulberry32(321) });
+        var expectedFirst = [0, 1, 0, 1];
+        for (var r = 0; r < 4; r++) {
+          assertEqual(s.round, r + 1);
+          assertEqual(s.firstPlayerIdx, expectedFirst[r], 'firstPlayerIdx na rodada ' + (r + 1));
+          while (s.phase !== 'ROUND_SUMMARY') {
+            if (s.phase === 'PLAYING_BATTLE') {
+              var mv = AI.chooseMove(s, s.currentPlayerIdx, 'estrategico');
+              E.playCard(s, s.currentPlayerIdx, mv.cardId, mv.declaredSuit);
+            } else if (s.phase === 'CHOOSE_OFFSUIT_CARD') {
+              var w = s.pendingResolution.winnerIdx;
+              E.chooseOffsuitCard(s, w, AI.chooseOffsuitCard(s, w, 'estrategico'));
+            } else if (s.phase === 'BATTLE_RESOLVED') {
+              E.finalizeBattle(s);
+            }
+          }
+          E.proceedAfterRoundSummary(s);
+        }
+        assertEqual(s.phase, 'GAME_OVER');
+        assert(E.countAllCardsInState(s).valid, 'conservacao ao final das 4 rodadas 2J');
+      });
+
+      test('Fuzz e competitividade 2J: 100 partidas IA (Estrategico vs Casual) em Lado A e Lado B', function () {
+        var sides = ['A', 'B'];
+        var stratWins = 0;
+        var casualWins = 0;
+        var ties = 0;
+        var counter = 0;
+
+        sides.forEach(function (side) {
+          for (var g = 0; g < 50; g++) {
+            counter++;
+            var s = E.createGame({
+              numPlayers: 2,
+              boardSide: side,
+              firstPlayerIdx: g % 2,
+              rng: mulberry32(5000 + counter),
+              players: [
+                { name: 'Estrategico', color: 'cinza', isHuman: false, difficulty: 'estrategico' },
+                { name: 'Casual', color: 'laranja', isHuman: false, difficulty: 'casual' }
+              ]
+            });
+
+            var safety = 0;
+            while (s.phase !== 'GAME_OVER' && safety < 500) {
+              safety++;
+              if (s.phase === 'PLAYING_BATTLE') {
+                var mv = AI.chooseMove(s, s.currentPlayerIdx, s.players[s.currentPlayerIdx].difficulty);
+                E.playCard(s, s.currentPlayerIdx, mv.cardId, mv.declaredSuit);
+              } else if (s.phase === 'CHOOSE_OFFSUIT_CARD') {
+                var wIdx = s.pendingResolution.winnerIdx;
+                E.chooseOffsuitCard(s, wIdx, AI.chooseOffsuitCard(s, wIdx, s.players[wIdx].difficulty));
+              } else if (s.phase === 'BATTLE_RESOLVED') {
+                E.finalizeBattle(s);
+                assert(E.countAllCardsInState(s).valid, 'Conservacao falhou no jogo 2J #' + counter);
+              } else if (s.phase === 'ROUND_SUMMARY') {
+                E.proceedAfterRoundSummary(s);
+                assert(E.countAllCardsInState(s).valid, 'Conservacao falhou na virada de rodada 2J #' + counter);
+              }
+            }
+
+            assertEqual(s.phase, 'GAME_OVER', 'Jogo 2J #' + counter + ' nao terminou em GAME_OVER');
+            assert(s.finalStandings && s.finalStandings.winners.length >= 1, 'Sem vencedor em 2J');
+            s.finalStandings.winners.forEach(function (w) {
+              assert(w === 0 || w === 1, 'Coliseu nunca pode vencer a partida');
+            });
+
+            if (s.finalStandings.sharedVictory) ties++;
+            else if (s.finalStandings.winners[0] === 0) stratWins++;
+            else casualWins++;
+          }
+        });
+
+        assert(stratWins > casualWins, 'IA Estrategica deve vencer mais que Casual em 2J (Strat=' + stratWins + ', Casual=' + casualWins + ', Empates=' + ties + ')');
+        assert(ties < 20, 'Taxa de empate excessiva em 2J: ' + ties + '/100');
+      });
+
+      test('Batalha 2J: Coliseu vence e abre Leao na proxima sem ditar naipe lider', function () {
+        var s = makeCustomState(2, 'A', [
+          [card('gladio', 5), card('tridente', 6), card('machado', 4)],
+          [card('gladio', 7), card('mangual', 8), card('machado', 5)]
+        ]);
+        s.players[2].hand = [C.getCardById('GL047'), C.getCardById('GL048'), card('tridente', 9)];
+        E.revealColiseuCardForBattle(s);
+        E.playCard(s, 0, card('gladio', 5).id, null);
+        E.playCard(s, 1, card('gladio', 7).id, null);
+        assertEqual(s.pendingResolution.winnerIdx, 2, 'Coliseu venceu com GL047');
+        E.finalizeBattle(s);
+
+        assertEqual(s.arena.length, 1, 'GL048 revelado na abertura da batalha seguinte');
+        assertEqual(s.arena[0].card.type, 'lion', 'Coliseu abriu Leao');
+        assertEqual(s.leadSuit, null, 'Leao do Coliseu mantem naipe lider neutro');
+        assertEqual(s.coliseuLeadsBattle, false, 'coliseuLeadsBattle deve ser false quando Coliseu abre Leao');
+        assertEqual(s.leaderIdx, 1, 'lideranca passa ao outro jogador (J2)');
+
+        // J2 pode jogar qualquer naipe para definir leadSuit
+        E.playCard(s, 1, card('mangual', 8).id, null);
+        assertEqual(s.leadSuit, 'mangual', 'J2 definiu mangual porque Leao do Coliseu nao dita naipe');
+        assertEqual(s.coliseuLeadsBattle, false, 'coliseuLeadsBattle continua false');
+      });
+
+      test('Batalha 2J: Coliseu vence com 2 cartas fora do naipe (maior valor e desempate Gladio > Tridente > Mangual > Machado)', function () {
+        // Caso 1: maior valor vence entre duas cartas fora do naipe lider
+        var dmgCol1 = damagedBetween('gladio', 'machado');
+        var s1 = makeCustomState(2, 'A', [
+          [card('tridente', 5), card('mangual', 4)],
+          [card('machado', 8), card('mangual', 6)]
+        ]);
+        s1.players[2].hand = [dmgCol1, card('gladio', 9)];
+        s1.coliseuLeadsBattle = true;
+        E.revealColiseuCardForBattle(s1, 'gladio', true);
+        assertEqual(s1.leadSuit, 'gladio', 'Arma Danificada do Coliseu ditou gladio');
+        E.playCard(s1, 0, card('tridente', 5).id, null);
+        E.playCard(s1, 1, card('machado', 8).id, null);
+        assertEqual(s1.pendingResolution.winnerIdx, 2, 'Coliseu vence como unica carta no naipe lider');
+        assertEqual(s1.phase, 'BATTLE_RESOLVED', 'Coliseu resolve escolha off-suit automaticamente');
+        E.finalizeBattle(s1);
+        assertEqual(s1.players[2].playArea.machado.length, 1, 'Coliseu coletou 8 de Machado (maior valor)');
+        assertEqual(s1.players[2].playArea.tridente.length, 0, '5 de Tridente foi descartado');
+
+        // Caso 2: empate de valor -> ordem oficial Gladio > Tridente > Mangual > Machado
+        var dmgCol2 = damagedBetween('gladio', 'mangual');
+        var s2 = makeCustomState(2, 'A', [
+          [card('machado', 7), card('mangual', 4)],
+          [card('tridente', 7), card('mangual', 6)]
+        ]);
+        s2.players[2].hand = [dmgCol2, card('gladio', 9)];
+        s2.coliseuLeadsBattle = true;
+        E.revealColiseuCardForBattle(s2, 'gladio', true);
+        E.playCard(s2, 0, card('machado', 7).id, null);
+        E.playCard(s2, 1, card('tridente', 7).id, null);
+        assertEqual(s2.pendingResolution.winnerIdx, 2);
+        assertEqual(s2.phase, 'BATTLE_RESOLVED');
+        E.finalizeBattle(s2);
+        assertEqual(s2.players[2].playArea.tridente.length, 1, 'No empate 7 vs 7, Tridente vence Machado');
+        assertEqual(s2.players[2].playArea.machado.length, 0, '7 de Machado foi descartado');
+      });
+
       var summaryLine = 'Total: ' + results.length + ' testes | Passaram: ' + (results.length - failures) + ' | Falharam: ' + failures;
       results.push('----------------------------------------');
       results.push(summaryLine);

@@ -32,6 +32,7 @@
       var bestOpp = 0;
       if (players) {
         for (var p = 0; p < players.length; p++) {
+          if (players[p].isColiseu) continue;
           var oc = getPlayAreaCountsArray(players[p]);
           var op = [];
           for (var s = 0; s < suits.length; s++) {
@@ -125,16 +126,25 @@
       }
     }
 
+    var effectiveDeltaB = deltaB;
+    if (nonZeroCount === 0) {
+      if (me.hand.length > 4) {
+        effectiveDeltaB = 0;
+      } else {
+        effectiveDeltaB = deltaB * Math.max(0.25, 1 - (me.hand.length - 1) * 0.25);
+      }
+    }
+
     // Se vencer no final de jogo está próximo, valorizar cruzar o alvo
-    var projectedPos = Math.max(1, me.trackB + deltaB);
+    var projectedPos = Math.max(1, me.trackB + effectiveDeltaB);
     var winBonus = projectedPos >= state.sideBTarget ? 18 : 0;
 
     // Pequeno incentivo estrutural: concentrar 1-2 naipes ou manter equilíbrio uniforme
     var shapeBonus = 0;
     if (nonZeroCount === 1 && totalCards >= 2) shapeBonus += 1.2;
-    else if (nonZeroCount >= 3 && deltaB < totalCards * 0.4) shapeBonus -= 0.8;
+    else if (nonZeroCount >= 3 && effectiveDeltaB < totalCards * 0.4) shapeBonus -= 0.8;
 
-    return deltaB * 4.5 + winBonus + shapeBonus;
+    return effectiveDeltaB * 4.5 + winBonus + shapeBonus;
   }
 
   function simulatePlayOutcomeValue(state, playerIdx, cardId, declaredSuit) {
@@ -142,7 +152,7 @@
     var baseMyValue = evaluatePlayAreaValue(sim, playerIdx);
     var baseOppSum = 0;
     for (var i = 0; i < sim.numPlayers; i++) {
-      if (i !== playerIdx) baseOppSum += evaluatePlayAreaValue(sim, i);
+      if (i !== playerIdx && !sim.players[i].isColiseu) baseOppSum += evaluatePlayAreaValue(sim, i);
     }
 
     E().playCard(sim, playerIdx, cardId, declaredSuit);
@@ -171,12 +181,13 @@
     var afterMyValue = evaluatePlayAreaValue(sim, playerIdx, null, sim.players);
     var afterOppSum = 0;
     for (var j = 0; j < sim.numPlayers; j++) {
-      if (j !== playerIdx) afterOppSum += evaluatePlayAreaValue(sim, j, null, sim.players);
+      if (j !== playerIdx && !sim.players[j].isColiseu) afterOppSum += evaluatePlayAreaValue(sim, j, null, sim.players);
     }
 
     var myGain = afterMyValue - baseMyValue;
     var oppGain = afterOppSum - baseOppSum;
-    return myGain - oppGain * 0.42;
+    var oppWeight = sim.isTwoPlayer ? 0.85 : 0.42;
+    return myGain - oppGain * oppWeight;
   }
 
   function pickBestOffsuitInternal(state, playerIdx) {
@@ -204,7 +215,8 @@
     var arena = state.arena;
     var leadSuit = state.leadSuit;
     var myCounts = getPlayAreaCountsArray(me);
-    var isLeading = arena.length === 0;
+    var isLeading = state.isTwoPlayer ? (arena.length === 1 && state.leadSuit === null) : arena.length === 0;
+    var colPlay = state.isTwoPlayer && arena.length === 1 ? arena[0] : null;
 
     // Custo de oportunidade de gastar cartas fortes cedo
     var cardSpendCost = 0;
@@ -245,7 +257,7 @@
       } else {
         // Sem cartas na arena agora: pode atingir alguém depois ou área de jogo do vencedor
         var maxWinnerAreaCards = 0;
-        for (var p = 0; p < state.numPlayers; p++) {
+        for (var p = 0; p < state.players.length; p++) {
           maxWinnerAreaCards = Math.max(maxWinnerAreaCards, state.players[p].playArea[targetSuit].length);
         }
         dmgScore += maxWinnerAreaCards > 0 ? 1.5 : -0.6;
@@ -256,6 +268,9 @@
           var diffSelf = evaluatePlayAreaValue(state, playerIdx, afterSelf) - evaluatePlayAreaValue(state, playerIdx);
           dmgScore += diffSelf * 0.8;
         }
+      }
+      if (colPlay && colPlay.card.type === 'damaged' && myCounts[colPlay.declaredSuit] > 0) {
+        dmgScore -= 1.0;
       }
       return dmgScore - cardSpendCost;
     }
@@ -286,10 +301,41 @@
     var has1InArena = leadInArena.some(function (a) { return a.card.value === 1; });
 
     var winProb = 0.35;
+    var extraLeadBonus = 0;
     if (hasLionInArena) {
       winProb = 0;
     } else if (isLeading) {
-      winProb = card.value >= 8 ? 0.65 : card.value === 1 ? 0.15 : card.value / 15;
+      if (colPlay && colPlay.card.type === 'combat') {
+        if (colPlay.card.suit === suit) {
+          var colVal = colPlay.card.value;
+          var pair = (card.value === 1 && colVal === 10) || (card.value === 10 && colVal === 1);
+          var myEffLead = E().getCombatEffectiveValue(card.value, pair);
+          var colEffLead = E().getCombatEffectiveValue(colVal, pair);
+          if (myEffLead > colEffLead) {
+            winProb = card.value === 1 && colVal === 10 ? 0.88 : Math.min(0.85, 0.52 + (myEffLead - colEffLead) * 0.04);
+            var twoC = Object.assign({}, myCounts);
+            twoC[suit] += 2;
+            extraLeadBonus += (evaluatePlayAreaValue(state, playerIdx, twoC) - evaluatePlayAreaValue(state, playerIdx, nextMyCounts)) * 0.65;
+          } else {
+            winProb = 0.05;
+          }
+        } else {
+          winProb = card.value >= 8 ? 0.68 : card.value === 1 ? 0.18 : card.value / 14;
+          var offCounts = Object.assign({}, nextMyCounts);
+          offCounts[colPlay.card.suit] = (offCounts[colPlay.card.suit] || 0) + 1;
+          var offCollectDelta =
+            evaluatePlayAreaValue(state, playerIdx, offCounts) - evaluatePlayAreaValue(state, playerIdx, nextMyCounts);
+          extraLeadBonus += winProb * offCollectDelta * 0.55;
+        }
+      } else {
+        winProb = card.value >= 8 ? 0.65 : card.value === 1 ? 0.15 : card.value / 15;
+      }
+      if (colPlay && colPlay.card.type === 'damaged' && myCounts[colPlay.declaredSuit] > 0) {
+        var afterColBreak = Object.assign({}, myCounts);
+        afterColBreak[colPlay.declaredSuit] = Math.max(0, afterColBreak[colPlay.declaredSuit] - 1);
+        var colBreakDiff = evaluatePlayAreaValue(state, playerIdx, afterColBreak) - evaluatePlayAreaValue(state, playerIdx);
+        extraLeadBonus += winProb * colBreakDiff * 0.65;
+      }
     } else {
       var myEff = card.value === 1 && has10InArena ? 10.5 : card.value;
       var arenaBest = 0;
@@ -310,7 +356,7 @@
       winProb = 0.85;
     }
 
-    var expectedGain = winProb * Math.max(0.5, wantThisSuitDelta + 2.5);
+    var expectedGain = winProb * Math.max(0.5, wantThisSuitDelta + 2.5) + extraLeadBonus;
     if (wantThisSuitDelta < -2 && winProb < 0.2) {
       // Ótimo momento para descartar carta de um naipe que não quer vencer
       expectedGain += 1.4;
@@ -337,7 +383,9 @@
       }
     }
 
-    var isLastPlayer = state.arena.length === state.numPlayers - 1;
+    var isLastPlayer = state.arena.length === state.players.length - 1;
+    var handLen = state.players[playerIdx].hand.length;
+    var rndFn = typeof state._rng === 'function' ? state._rng : Math.random;
     var scored = [];
 
     for (var c = 0; c < candidates.length; c++) {
@@ -346,18 +394,21 @@
         ? simulatePlayOutcomeValue(state, playerIdx, cand.cardId, cand.declaredSuit)
         : estimateHeuristicMoveScore(state, playerIdx, cand.card, cand.declaredSuit);
 
-      // Pequena penalidade para guardar Leões se não for estratégico desperdiçar
-      if (cand.card.type === 'lion' && state.players[playerIdx].hand.length > 6 && isLastPlayer) {
-        score -= 2.2;
-      }
-      if (cand.card.type === 'damaged' && isLastPlayer && state.players[playerIdx].hand.length > 6) {
-        score -= 0.7;
+      // Custo de preservação de cartas ao jogar por último na batalha
+      if (isLastPlayer) {
+        if (cand.card.type === 'lion') {
+          score -= handLen > 6 ? 3.2 : 1.0;
+        } else if (cand.card.type === 'damaged') {
+          score -= handLen > 6 ? 1.1 : 0.3;
+        } else {
+          score -= cand.card.value === 1 ? 0.55 : cand.card.value * 0.09;
+        }
       }
 
       if (diff === 'casual') {
-        score += (Math.random() - 0.5) * 6.5;
+        score += (rndFn() - 0.5) * (isLastPlayer ? 18 : 10);
       } else {
-        score += (Math.random() - 0.5) * 0.15;
+        score += (rndFn() - 0.5) * 0.15;
       }
 
       scored.push({ cand: cand, score: score });
@@ -377,9 +428,10 @@
     var diff = difficulty || state.players[playerIdx].difficulty || 'estrategico';
     var offSuits = state.pendingResolution.offSuitCards;
     if (!offSuits || offSuits.length === 0) return null;
+    var rndFn = typeof state._rng === 'function' ? state._rng : Math.random;
 
-    if (diff === 'casual' && Math.random() < 0.35) {
-      var rnd = offSuits[Math.floor(Math.random() * offSuits.length)];
+    if (diff === 'casual' && rndFn() < 0.35) {
+      var rnd = offSuits[Math.floor(rndFn() * offSuits.length)];
       return rnd.card.id;
     }
 

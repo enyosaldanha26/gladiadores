@@ -179,6 +179,28 @@
       })(i);
     }
 
+    if (menuConfig.numPlayers === 2) {
+      var usedColors = {};
+      for (var u = 0; u < 2; u++) {
+        usedColors[menuConfig.seats[u].color] = true;
+      }
+      var colColor = C.PLAYER_COLOR_ORDER.find(function (c) { return !usedColors[c]; }) || C.PLAYER_COLOR_ORDER[2];
+      var colMeta = C.PLAYER_COLORS[colColor];
+      var colRow = document.createElement('div');
+      colRow.className = 'seat-row is-coliseu-preview';
+      colRow.innerHTML =
+        '<span class="seat-badge">🏛️</span>' +
+        '<div class="seat-coliseu-info">' +
+          '<strong>Monte do Coliseu</strong>' +
+          '<span>Desafiante neutro (13 cartas) • Abre cada batalha sem definir naipe</span>' +
+        '</div>' +
+        '<div class="seat-coliseu-color">' +
+          UI.renderCubeChip(colColor, false) +
+          '<span>' + UI.esc(colMeta.name) + '</span>' +
+        '</div>';
+      listEl.appendChild(colRow);
+    }
+
     syncPresetHighlight();
   }
 
@@ -214,9 +236,11 @@
           b.classList.toggle('is-active', Number(b.getAttribute('data-players')) === n);
         });
         document.getElementById('cfg-players-hint').textContent =
-          n === 3
-            ? '41 cartas (sem 2 e 3, e menos 1 Leão) • 13 cartas por jogador • 3 rodadas'
-            : '50 cartas completas • 12 cartas por jogador • 4 rodadas';
+          n === 2
+            ? 'Duelo Completo • 41 cartas (sem 2 e 3, 3 Leões) • 13 cartas cada + Monte do Coliseu • 4 rodadas'
+            : n === 3
+              ? '41 cartas (sem 2 e 3, e menos 1 Leão) • 13 cartas por jogador • 3 rodadas'
+              : '50 cartas completas • 12 cartas por jogador • 4 rodadas';
         renderMenuSeats();
       });
     });
@@ -688,7 +712,7 @@
 
   function runRoundScoringSideA(tok, summary, timings) {
     var displayTracksA = [];
-    for (var i = 0; i < gameState.numPlayers; i++) {
+    for (var i = 0; i < gameState.players.length; i++) {
       displayTracksA.push({ gladio: 6, tridente: 6, mangual: 6, machado: 6 });
     }
     summary.suitBreakdowns.forEach(function (sb) {
@@ -1101,7 +1125,7 @@
     var displayTracksA = gameState.players.map(function (p) { return Object.assign({}, p.tracksA); });
     var scoreSlotsA = { gladio: {}, tridente: {}, mangual: {}, machado: {} };
     var runningTotals = [];
-    for (var i = 0; i < gameState.numPlayers; i++) runningTotals.push(0);
+    for (var i = 0; i < gameState.players.length; i++) runningTotals.push(0);
 
     function makeFinalStepper(sIdx) {
       return C.SUITS.map(function (st, idx) {
@@ -1116,7 +1140,7 @@
       return gameState.players.map(function (p) {
         return {
           playerIdx: p.index,
-          detail: 'Pontuação acumulada',
+          detail: p.isColiseu ? 'Desafiante Neutro (Arena)' : 'Pontuação acumulada',
           badgeText: runningTotals[p.index] + ' pts',
           badgeType: activePlayers && activePlayers[p.index] ? 'is-pos' : 'is-pts',
           active: !!(activePlayers && activePlayers[p.index])
@@ -1185,7 +1209,7 @@
         var suit = C.SUITS[sIdx];
         var suitMeta = C.SUIT_META[suit];
         var rankGroups = {};
-        standings.rows.forEach(function (r) {
+        (standings.allRows || standings.rows).forEach(function (r) {
           var tr = r.trackResults[suit];
           if (!rankGroups[tr.denseRank]) rankGroups[tr.denseRank] = [];
           rankGroups[tr.denseRank].push({ playerIdx: r.playerIdx, points: tr.points, denseRank: tr.denseRank });

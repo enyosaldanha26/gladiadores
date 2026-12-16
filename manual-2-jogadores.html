@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gladiadores — Manual Modo 2 Jogadores (Duelo Completo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --page-w: 101mm;
+      --page-h: 146mm;
+      --parchment: #f5eedf;
+      --ink: #16120e;
+      --crimson: #b72125;
+      --table-bg: #fcf8ec;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #1c140e;
+      color: var(--ink);
+      font-family: 'Times New Roman', Times, Georgia, serif;
+    }
+
+    /* Barra de ações na tela (oculta na impressão / PDF) */
+    .viewer-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      background: linear-gradient(180deg, rgba(18, 12, 8, 0.98), rgba(28, 19, 13, 0.95));
+      border-bottom: 1px solid rgba(234, 179, 73, 0.35);
+      color: #f6ead2;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toolbar-logo {
+      height: 30px;
+      width: auto;
+    }
+
+    .toolbar-title strong {
+      display: block;
+      font-size: 0.95rem;
+      color: #ffd36e;
+    }
+
+    .toolbar-title span {
+      display: block;
+      font-size: 0.76rem;
+      color: #cbbba0;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid rgba(234, 179, 73, 0.45);
+      background: rgba(234, 179, 73, 0.16);
+      color: #ffe39c;
+    }
+
+    .tb-btn-primary {
+      background: linear-gradient(135deg, #d89228, #9f4c10);
+      border-color: rgba(255, 217, 130, 0.65);
+      color: #fffaf0;
+    }
+
+    .booklet-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 24px 16px 40px;
+    }
+
+    .spread {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+      background: #bda77c;
+      padding: 2px;
+      border-radius: 4px;
+    }
+
+    /* Página individual 101mm x 146mm (idêntica ao manual oficial) */
+    .manual-page {
+      position: relative;
+      width: var(--page-w);
+      height: var(--page-h);
+      overflow: hidden;
+      background-color: var(--parchment);
+      padding: 5mm 5.8mm 8mm 5.8mm;
+      display: flex;
+      flex-direction: column;
+      font-size: 6.75pt;
+      line-height: 1.22;
+      color: var(--ink);
+    }
+
+    .page-parchment-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page-inner {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.9mm;
+    }
+
+    .page-num {
+      position: absolute;
+      bottom: 2.2mm;
+      font-family: 'Pirata One', Georgia, serif;
+      font-size: 12pt;
+      line-height: 1;
+      color: var(--ink);
+      z-index: 3;
+    }
+
+    .page-num.is-right { right: 5mm; }
+    .page-num.is-left { left: 5mm; }
+
+    /* Banners de seção com fundo SVG garantido em impressão/PDF */
+    .sec-banner {
+      position: relative;
+      margin-left: -5.8mm;
+      padding: 1.15mm 9mm 1.05mm 5.8mm;
+      font-family: 'Pirata One', Georgia, serif;
+      font-size: 12.2pt;
+      line-height: 1.03;
+      letter-spacing: 0.012em;
+      color: var(--ink);
+      text-transform: uppercase;
+    }
+
+    .sec-banner.is-compact {
+      font-size: 11.1pt;
+      padding-top: 1mm;
+      padding-bottom: 0.9mm;
+    }
+
+    .sec-banner.is-mixed {
+      text-transform: none;
+      font-size: 11.2pt;
+    }
+
+    .sub-banner {
+      position: relative;
+      margin-left: -5.8mm;
+      padding: 0.7mm 8mm 0.65mm 5.8mm;
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      font-weight: 700;
+      font-size: 7.1pt;
+      line-height: 1.14;
+      color: var(--ink);
+    }
+
+    .banner-bg-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .banner-text {
+      position: relative;
+      z-index: 1;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    .intro-italic {
+      font-style: italic;
+      font-size: 6.7pt;
+      line-height: 1.22;
+      text-align: justify;
+    }
+
+    /* Passos numerados */
+    .step-item {
+      display: grid;
+      grid-template-columns: 4.4mm 1fr;
+      gap: 1.5mm;
+      align-items: start;
+    }
+
+    .step-num {
+      font-family: 'Pirata One', Georgia, serif;
+      font-size: 16pt;
+      line-height: 0.86;
+      color: var(--crimson);
+      text-align: center;
+      padding-top: 0.25mm;
+    }
+
+    /* Tabelas oficiais */
+    .manual-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--table-bg);
+      border: 1.3px solid #1a1612;
+      font-size: 6.45pt;
+      line-height: 1.16;
+    }
+
+    .manual-table th,
+    .manual-table td {
+      border: 1px solid #1a1612;
+      padding: 1.15mm 1.7mm;
+      vertical-align: middle;
+    }
+
+    .manual-table th {
+      font-family: 'Pirata One', Georgia, serif;
+      font-weight: 400;
+      font-size: 7.2pt;
+      color: var(--crimson);
+      text-align: center;
+      line-height: 1.06;
+    }
+
+    .manual-table td.col-big {
+      font-size: 10.5pt;
+      text-align: center;
+      width: 17%;
+    }
+
+    .manual-table ul {
+      margin: 0;
+      padding-left: 3.3mm;
+    }
+
+    .manual-table li {
+      margin: 0.25mm 0;
+    }
+
+    .bullet-list {
+      margin: 0;
+      padding-left: 3.6mm;
+    }
+
+    .bullet-list li {
+      margin: 0.55mm 0;
+    }
+
+    .num-list {
+      margin: 0.3mm 0 0;
+      padding-left: 4.3mm;
+    }
+
+    .num-list li {
+      margin: 0.35mm 0;
+    }
+
+    /* Diagrama compacto de mesa na pág. 1 */
+    .setup-diagram {
+      position: relative;
+      background: rgba(255, 250, 238, 0.65);
+      border: 1px solid rgba(112, 86, 48, 0.3);
+      border-radius: 2mm;
+      padding: 1.5mm 2mm;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr;
+      grid-template-rows: auto auto;
+      gap: 1.1mm 2mm;
+      align-items: center;
+      justify-items: center;
+    }
+
+    .diag-board {
+      grid-column: 1 / 4;
+      display: flex;
+      align-items: center;
+      gap: 2mm;
+      font-size: 5.9pt;
+      font-weight: 700;
+    }
+
+    .diag-board img {
+      width: 30mm;
+      height: auto;
+      border: 0.7px solid #35291c;
+      border-radius: 0.6mm;
+    }
+
+    .diag-seat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45mm;
+      text-align: center;
+      font-size: 5.85pt;
+      line-height: 1.1;
+    }
+
+    .diag-seat strong {
+      font-size: 6pt;
+    }
+
+    .diag-arena {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.6mm;
+      text-align: center;
+    }
+
+    .diag-arena-title {
+      font-family: 'Pirata One', Georgia, serif;
+      font-size: 8.6pt;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .diag-piles {
+      display: flex;
+      align-items: center;
+      gap: 1.8mm;
+      font-size: 5.6pt;
+    }
+
+    .diag-card-mini {
+      width: 5.2mm;
+      height: auto;
+      border-radius: 0.6mm;
+      border: 0.6px solid #2b2117;
+    }
+
+    .cube-mini {
+      display: inline-block;
+      width: 2.4mm;
+      height: 2.4mm;
+      border-radius: 0.5mm;
+      border: 0.5px solid #261e16;
+      vertical-align: middle;
+    }
+
+    /* Placa octogonal ATENÇÃO */
+    .attention-box {
+      position: relative;
+      padding: 1.6mm 2.7mm;
+      margin: 0.2mm 0;
+    }
+
+    .attention-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .attention-content {
+      position: relative;
+      z-index: 1;
+      font-size: 6.35pt;
+      line-height: 1.17;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .attention-label {
+      color: var(--crimson);
+      font-weight: 700;
+      display: block;
+      margin-bottom: 0.25mm;
+    }
+
+    /* Caixas de Exemplo aquareladas */
+    .example-title {
+      font-size: 7.2pt;
+      font-weight: 400;
+      margin: 0.35mm 0 0.2mm;
+    }
+
+    .example-band {
+      position: relative;
+      margin-left: -5.8mm;
+      margin-right: -5.8mm;
+      padding: 1.6mm 5.4mm;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 2.3mm;
+      align-items: center;
+    }
+
+    .example-band.is-reverse {
+      grid-template-columns: 1fr auto;
+    }
+
+    .example-plays,
+    .example-text {
+      position: relative;
+      z-index: 1;
+    }
+
+    .example-plays {
+      display: flex;
+      align-items: center;
+      gap: 1.6mm;
+    }
+
+    .example-actor {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.5mm;
+    }
+
+    .actor-token {
+      position: relative;
+      width: 7.8mm;
+      height: 9mm;
+      flex-shrink: 0;
+    }
+
+    .actor-token svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .actor-card {
+      width: 6.3mm;
+      height: 8.8mm;
+      object-fit: cover;
+      border-radius: 0.6mm;
+      border: 0.6px solid #1f1912;
+    }
+
+    .example-text {
+      font-size: 6.2pt;
+      line-height: 1.16;
+      color: var(--ink);
+    }
+
+    /* Cartela inferior de Naipes (Pág. 4) */
+    .naipes-box {
+      position: relative;
+      margin-top: auto;
+      padding: 1.4mm 2.3mm 1.3mm;
+    }
+
+    .naipes-title {
+      text-align: center;
+      font-weight: 700;
+      font-size: 6.7pt;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.8mm;
+    }
+
+    .naipes-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 1mm;
+      text-align: center;
+      font-size: 5.65pt;
+      font-weight: 700;
+      line-height: 1.12;
+    }
+
+    .naipes-icons {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7mm;
+      margin-bottom: 0.45mm;
+    }
+
+    .naipes-icons svg {
+      width: 4.4mm;
+      height: 4.4mm;
+    }
+
+    .rodada-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.2mm;
+      margin-top: 0.4mm;
+    }
+
+    .rodada-pill {
+      background: var(--table-bg);
+      border: 1px solid #1a1612;
+      border-radius: 0.8mm;
+      padding: 0.85mm 0.9mm;
+      text-align: center;
+      font-size: 5.95pt;
+      line-height: 1.12;
+    }
+
+    .rodada-pill strong {
+      display: block;
+      font-family: 'Pirata One', Georgia, serif;
+      font-size: 7.3pt;
+      color: var(--crimson);
+      font-weight: 400;
+    }
+
+    .scoring-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.4mm;
+      font-size: 6.1pt;
+      line-height: 1.15;
+    }
+
+    .scoring-mini-card {
+      background: rgba(252, 248, 236, 0.85);
+      border: 1px solid rgba(26, 22, 18, 0.45);
+      border-radius: 0.8mm;
+      padding: 1mm 1.4mm;
+    }
+
+    .scoring-mini-card strong {
+      color: var(--crimson);
+    }
+
+    /* Impressão / Exportação PDF exata em 101mm x 146mm */
+    @media print {
+      @page {
+        size: 101mm 146mm;
+        margin: 0;
+      }
+
+      html, body {
+        background: none;
+        width: 101mm;
+      }
+
+      .viewer-toolbar {
+        display: none !important;
+      }
+
+      .booklet-stage {
+        display: block;
+        padding: 0;
+        gap: 0;
+      }
+
+      .spread {
+        display: contents;
+        background: none;
+        padding: 0;
+        box-shadow: none;
+      }
+
+      .manual-page {
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .manual-page.is-last-page {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Definições compartilhadas de gradientes e ícones SVG -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <radialGradient id="parchmentGrad" cx="50%" cy="48%" r="68%">
+        <stop offset="52%" stop-color="#f8f2e4" />
+        <stop offset="84%" stop-color="#ebdcc0" />
+        <stop offset="100%" stop-color="#d5bc8f" />
+      </radialGradient>
+      <linearGradient id="bannerRedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#df5355" stop-opacity="0.96" />
+        <stop offset="54%" stop-color="#df5355" stop-opacity="0.9" />
+        <stop offset="82%" stop-color="#df5355" stop-opacity="0.42" />
+        <stop offset="100%" stop-color="#df5355" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="subBannerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#e5837f" stop-opacity="0.88" />
+        <stop offset="60%" stop-color="#e5837f" stop-opacity="0.62" />
+        <stop offset="100%" stop-color="#e5837f" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="exBlueGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#72a5d4" stop-opacity="0.72" />
+        <stop offset="66%" stop-color="#72a5d4" stop-opacity="0.42" />
+        <stop offset="100%" stop-color="#72a5d4" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="exGreenGrad" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#6bb67f" stop-opacity="0.72" />
+        <stop offset="66%" stop-color="#6bb67f" stop-opacity="0.42" />
+        <stop offset="100%" stop-color="#6bb67f" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="exGrayGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#928f8b" stop-opacity="0.72" />
+        <stop offset="66%" stop-color="#928f8b" stop-opacity="0.42" />
+        <stop offset="100%" stop-color="#928f8b" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <header class="viewer-toolbar">
+    <div class="toolbar-left">
+      <img src="assets/ui/logo.png" alt="Gladiadores" class="toolbar-logo" />
+      <div class="toolbar-title">
+        <strong>Manual Oficial — Modo 2 Jogadores (Duelo Completo)</strong>
+        <span>Diagramação fiel ao manual físico (4 páginas • 101 × 146 mm)</span>
+      </div>
+    </div>
+    <div class="toolbar-actions">
+      <a href="index.html" class="tb-btn">Voltar ao Jogo</a>
+      <button type="button" class="tb-btn tb-btn-primary" onclick="window.print()">Imprimir / Salvar PDF</button>
+    </div>
+  </header>
+
+  <main class="booklet-stage">
+    <!-- SPREAD 1: PÁGINAS 1 e 2 -->
+    <div class="spread">
+      <!-- PÁGINA 1 -->
+      <article class="manual-page">
+        <svg class="page-parchment-svg" viewBox="0 0 101 146" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="0" y="0" width="101" height="146" fill="url(#parchmentGrad)" />
+        </svg>
+        <div class="page-inner">
+          <div class="sec-banner">
+            <svg class="banner-bg-svg" viewBox="0 0 300 28" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="28" fill="url(#bannerRedGrad)" />
+              <circle cx="242" cy="7" r="2.2" fill="#f5eedf" opacity="0.65" />
+              <circle cx="255" cy="19" r="3" fill="#f5eedf" opacity="0.7" />
+              <circle cx="268" cy="10" r="2.5" fill="#f5eedf" opacity="0.75" />
+            </svg>
+            <span class="banner-text">MODO 2 JOGADORES: DUELO COMPLETO</span>
+          </div>
+
+          <p class="intro-italic">
+            Em <strong>Gladiadores — Modo 2 Jogadores</strong>, duas Casas rivais se enfrentam na arena diante de um terceiro desafiante implacável: o próprio <strong>Coliseu</strong>. Usando as mesmas cartas e tabuleiros da caixa oficial, cada batalha exige leitura fria, domínio do naipe líder e controle do ritmo da arena.
+          </p>
+
+          <div class="sec-banner is-compact">
+            <svg class="banner-bg-svg" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="24" fill="url(#bannerRedGrad)" />
+              <circle cx="220" cy="17" r="2.4" fill="#f5eedf" opacity="0.65" />
+              <circle cx="244" cy="7" r="2.8" fill="#f5eedf" opacity="0.72" />
+            </svg>
+            <span class="banner-text">PREPARAÇÃO DO JOGO:</span>
+          </div>
+
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div>Defina aleatoriamente qual jogador recebe a <strong>carta de primeiro jogador</strong> para a 1ª rodada. Cada jogador escolhe uma cor e pega seus cubos; uma <strong>3ª cor não utilizada</strong> representa o <strong>Coliseu</strong> (apenas para o Lado A).</div>
+          </div>
+
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div>Organize o baralho removendo todos os <strong>2 e 3</strong> dos quatro naipes e <strong>1 carta de leão</strong> (41 cartas). Distribua <strong>13 cartas</strong> para cada jogador e <strong>13 cartas</strong> em uma pilha virada para baixo: o <strong>Monte do Coliseu</strong>.</div>
+          </div>
+
+          <table class="manual-table">
+            <thead>
+              <tr>
+                <th>Nº de<br />jogadores</th>
+                <th>Organização do baralho</th>
+                <th>Distribuição<br />(41 cartas)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-big">2</td>
+                <td>
+                  <ul>
+                    <li>Remova todos os <strong>2 e 3</strong> de todos os naipes;</li>
+                    <li>Remova <strong>1 carta de leão</strong>;</li>
+                    <li>Embaralhe as 41 cartas restantes.</li>
+                  </ul>
+                </td>
+                <td>
+                  <strong>13</strong> Jogador A<br />
+                  <strong>13</strong> Jogador B<br />
+                  <strong>13</strong> Coliseu<br />
+                  <strong>2</strong> fora da rodada
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div>As <strong>2 cartas restantes</strong> ficam fora da rodada (face para baixo). No <strong>Tabuleiro Lado A</strong>, coloque 1 cubo de cada jogador e 1 cubo do Coliseu na <strong>7ª coluna</strong> de cada trilha. No <strong>Lado B</strong>, apenas os 2 jogadores colocam seus cubos no <strong>espaço 5</strong>.</div>
+          </div>
+
+          <div class="setup-diagram">
+            <div class="diag-board">
+              <img src="assets/boards/board_a.jpg" alt="Tabuleiro" />
+              <div>
+                Lado A: Jogador A + Jogador B + Coliseu<br />
+                Lado B: apenas Jogador A + Jogador B
+              </div>
+            </div>
+            <div class="diag-seat">
+              <img src="assets/cards/first_player.jpg" alt="1º Jogador" class="diag-card-mini" />
+              <strong><span class="cube-mini" style="background:#8d8b88"></span> Jogador A</strong>
+              <span>13 cartas • Área</span>
+            </div>
+            <div class="diag-arena">
+              <div class="diag-arena-title">- ARENA -</div>
+              <div class="diag-piles">
+                <div><img src="assets/cards/card_back.jpg" alt="Monte" class="diag-card-mini" /><br /><strong>Coliseu (13)</strong></div>
+                <div><img src="assets/cards/card_back.jpg" alt="Fora" class="diag-card-mini" /><br /><span>2 fora</span></div>
+              </div>
+            </div>
+            <div class="diag-seat">
+              <img src="assets/cards/card_back.jpg" alt="Mão" class="diag-card-mini" />
+              <strong><span class="cube-mini" style="background:#f27627"></span> Jogador B</strong>
+              <span>13 cartas • Área</span>
+            </div>
+          </div>
+        </div>
+        <div class="page-num is-right">1</div>
+      </article>
+
+      <!-- PÁGINA 2 -->
+      <article class="manual-page">
+        <svg class="page-parchment-svg" viewBox="0 0 101 146" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="0" y="0" width="101" height="146" fill="url(#parchmentGrad)" />
+        </svg>
+        <div class="page-inner">
+          <div class="sec-banner is-compact">
+            <svg class="banner-bg-svg" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="24" fill="url(#bannerRedGrad)" />
+              <circle cx="230" cy="6" r="2.2" fill="#f5eedf" opacity="0.7" />
+              <circle cx="252" cy="18" r="2.8" fill="#f5eedf" opacity="0.75" />
+            </svg>
+            <span class="banner-text">ESTRUTURA DO JOGO:</span>
+          </div>
+          <p>
+            A partida do <strong>Duelo Completo</strong> é disputada em <strong>4 rodadas</strong> (12 batalhas por rodada), alternando a carta de primeiro jogador entre os dois competidores a cada nova rodada para garantir equilíbrio total:
+          </p>
+
+          <div class="rodada-strip">
+            <div class="rodada-pill"><strong>1ª Rodada</strong>Jogador A inicia</div>
+            <div class="rodada-pill"><strong>2ª Rodada</strong>Jogador B inicia</div>
+            <div class="rodada-pill"><strong>3ª Rodada</strong>Jogador A inicia</div>
+            <div class="rodada-pill"><strong>4ª Rodada</strong>Jogador B inicia</div>
+          </div>
+
+          <div class="sec-banner is-compact" style="margin-top:0.6mm;">
+            <svg class="banner-bg-svg" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="24" fill="url(#bannerRedGrad)" />
+              <circle cx="228" cy="16" r="2.4" fill="#f5eedf" opacity="0.65" />
+              <circle cx="249" cy="7" r="2.7" fill="#f5eedf" opacity="0.72" />
+            </svg>
+            <span class="banner-text">ESTRUTURA DE UMA BATALHA:</span>
+          </div>
+          <p>Cada batalha segue as mesmas <strong>4 etapas</strong> do jogo base (jogar cartas na arena, verificar vencedor, aplicar armas danificadas e recolher cartas):</p>
+
+          <div class="sub-banner">
+            <svg class="banner-bg-svg" viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="16" fill="url(#subBannerGrad)" />
+            </svg>
+            <span class="banner-text">1- Abertura do Coliseu e jogada das cartas:</span>
+          </div>
+          <ol class="num-list">
+            <li><strong>Carta do Coliseu:</strong> antes de os jogadores agirem, vire a carta do topo do <strong>Monte do Coliseu</strong> no centro da arena. Em uma batalha comum, essa carta <strong>não define o naipe líder</strong>.</li>
+            <li><strong>Jogador Líder (1º a agir):</strong> joga qualquer carta da mão. Se o naipe líder ainda estiver indefinido, a primeira carta de combate (ou arma danificada) jogada por um jogador define o naipe líder (se jogar Leão, o outro jogador define).</li>
+            <li><strong>Segundo Jogador (2º a agir):</strong> deve seguir o naipe líder caso possua carta de combate daquele naipe — <em>ou</em> jogar uma carta especial (Leão ou Arma Danificada) a qualquer momento.</li>
+          </ol>
+
+          <div class="sub-banner">
+            <svg class="banner-bg-svg" viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="16" fill="url(#subBannerGrad)" />
+            </svg>
+            <span class="banner-text">2- Vencedor, Armas Danificadas e Coleta:</span>
+          </div>
+          <p>
+            Aplicam-se todas as regras oficiais sobre as <strong>3 cartas da arena</strong>: maior carta do naipe líder vence; <strong>1 vence 10</strong> do mesmo naipe; <strong>último Leão</strong> jogado vence; <strong>Armas Danificadas</strong> são resolvidas na ordem exata em que entraram na arena (a do Coliseu sempre resolve primeiro, pois foi revelada antes). O vencedor coleta todas as cartas de combate do naipe líder restantes + até <strong>1 carta de outro naipe</strong> à sua escolha; as demais vão para o descarte.
+          </p>
+
+          <div class="attention-box" style="margin-top:auto;">
+            <svg class="attention-svg" viewBox="0 0 320 68" preserveAspectRatio="none" aria-hidden="true">
+              <polygon points="8,1.5 312,1.5 318.5,8 318.5,60 312,66.5 8,66.5 1.5,60 1.5,8" fill="#fdfbf4" stroke="#b72125" stroke-width="1.6" vector-effect="non-scaling-stroke" />
+            </svg>
+            <div class="attention-content">
+              <span class="attention-label">ATENÇÃO:</span>
+              Se o Coliseu revelar uma Arma Danificada, sorteie (ou alterne) qual dos dois naipes ficará voltado para o centro antes dos jogadores agirem. Ao fim das 12 batalhas, todos (inclusive o Coliseu) descartam a última carta restante antes da pontuação.
+            </div>
+          </div>
+        </div>
+        <div class="page-num is-left">2</div>
+      </article>
+    </div>
+
+    <!-- SPREAD 2: PÁGINAS 3 e 4 -->
+    <div class="spread">
+      <!-- PÁGINA 3 -->
+      <article class="manual-page">
+        <svg class="page-parchment-svg" viewBox="0 0 101 146" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="0" y="0" width="101" height="146" fill="url(#parchmentGrad)" />
+        </svg>
+        <div class="page-inner">
+          <div class="sub-banner">
+            <svg class="banner-bg-svg" viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="16" fill="url(#subBannerGrad)" />
+            </svg>
+            <span class="banner-text">Vitória do Coliseu na batalha (Regra de Retorno):</span>
+          </div>
+          <ul class="bullet-list">
+            <li>Se um <strong>jogador</strong> vencer a batalha, ele inicia a próxima normalmente e o Coliseu vira sua próxima carta sem definir naipe.</li>
+            <li>Se o <strong>Coliseu vencer a batalha</strong>, ele coleta as cartas para a própria área de jogo (caso haja 2 cartas de outros naipes, o Coliseu fica com a de maior valor — desempate: Gládio, Tridente, Mangual, Machado).</li>
+            <li><strong>Retorno como Naipe Líder:</strong> na batalha imediatamente seguinte a uma vitória do Coliseu, a carta que o Coliseu virar <strong>DEFINE o naipe líder</strong> (exceto se for Leão), obrigando ambos os jogadores a seguir o naipe; a vez de agir primeiro entre os jogadores passa ao adversário de quem liderou a vaza perdida.</li>
+          </ul>
+
+          <div class="example-title">Exemplo 1: (Abertura normal — 1 vence 10 contra o Coliseu)</div>
+          <div class="example-band">
+            <svg class="banner-bg-svg" viewBox="0 0 320 60" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="320" height="60" fill="url(#exBlueGrad)" />
+            </svg>
+            <div class="example-plays">
+              <div class="example-actor">
+                <div class="actor-token" title="Coliseu">
+                  <svg viewBox="0 0 36 42"><path d="M5 10h26v4H5zm2 5h4v17H7zm9 0h4v17h-4zm9 0h4v17h-4zM3 34h30v5H3zM18 2L4 9h28z" fill="#c99848" stroke="#18130e" stroke-width="1.8"/></svg>
+                </div>
+                <img src="assets/cards/GL030.jpg" alt="10 de Gládio" class="actor-card" />
+              </div>
+              <div class="example-actor">
+                <div class="actor-token" title="Jogador A vencedor">
+                  <svg viewBox="0 0 42 44">
+                    <g fill="#2d4c24" stroke="#152811" stroke-width="0.6">
+                      <ellipse cx="6.5" cy="23" rx="2.6" ry="1.4" transform="rotate(-35 6.5 23)"/><ellipse cx="5.2" cy="18" rx="2.6" ry="1.4" transform="rotate(-15 5.2 18)"/><ellipse cx="6" cy="13" rx="2.6" ry="1.4" transform="rotate(15 6 13)"/><ellipse cx="8.8" cy="8.5" rx="2.5" ry="1.3" transform="rotate(40 8.8 8.5)"/>
+                      <ellipse cx="35.5" cy="23" rx="2.6" ry="1.4" transform="rotate(35 35.5 23)"/><ellipse cx="36.8" cy="18" rx="2.6" ry="1.4" transform="rotate(15 36.8 18)"/><ellipse cx="36" cy="13" rx="2.6" ry="1.4" transform="rotate(-15 36 13)"/><ellipse cx="33.2" cy="8.5" rx="2.5" ry="1.3" transform="rotate(-40 33.2 8.5)"/>
+                    </g>
+                    <circle cx="21" cy="14" r="7" fill="#8d8b88" stroke="#18130e" stroke-width="1.6"/>
+                    <path d="M10 40c0-7.8 4.8-12.5 11-12.5s11 4.7 11 12.5z" fill="#8d8b88" stroke="#18130e" stroke-width="1.6"/>
+                    <text x="21" y="38.5" text-anchor="middle" font-family="Pirata One,serif" font-size="12.5" fill="#18130e">1</text>
+                  </svg>
+                </div>
+                <img src="assets/cards/GL021.jpg" alt="1 de Gládio" class="actor-card" />
+              </div>
+              <div class="example-actor">
+                <div class="actor-token" title="Jogador B">
+                  <svg viewBox="0 0 42 44">
+                    <circle cx="21" cy="14" r="7" fill="#f27627" stroke="#18130e" stroke-width="1.6"/>
+                    <path d="M10 40c0-7.8 4.8-12.5 11-12.5s11 4.7 11 12.5z" fill="#f27627" stroke="#18130e" stroke-width="1.6"/>
+                    <text x="21" y="38.5" text-anchor="middle" font-family="Pirata One,serif" font-size="12.5" fill="#18130e">2</text>
+                  </svg>
+                </div>
+                <img src="assets/cards/GL029.jpg" alt="9 de Gládio" class="actor-card" />
+              </div>
+            </div>
+            <div class="example-text">
+              O Coliseu vira 10 de Gládio (sem definir naipe). O Jogador 1 lidera com 1 de Gládio e o Jogador 2 segue com 9 de Gládio. Como <strong>1 vence 10</strong>, o Jogador 1 vence e coleta os três Gládios!
+            </div>
+          </div>
+
+          <div class="example-title">Exemplo 2: (Coliseu vence e volta ditando o naipe líder)</div>
+          <div class="example-band is-reverse">
+            <svg class="banner-bg-svg" viewBox="0 0 320 60" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="320" height="60" fill="url(#exGreenGrad)" />
+            </svg>
+            <div class="example-text">
+              O Coliseu vira Leão e os jogadores jogam 4 e 5 de Machado. O <strong>Coliseu vence</strong> a batalha, coleta os Machados e na próxima batalha sua carta ditará o naipe líder; o Jogador 2 passa a agir primeiro.
+            </div>
+            <div class="example-plays">
+              <div class="example-actor">
+                <div class="actor-token" title="Coliseu vencedor">
+                  <svg viewBox="0 0 42 44">
+                    <g fill="#2d4c24" stroke="#152811" stroke-width="0.6">
+                      <ellipse cx="5.5" cy="25" rx="2.6" ry="1.4" transform="rotate(-35 5.5 25)"/><ellipse cx="4.5" cy="20" rx="2.6" ry="1.4" transform="rotate(-15 4.5 20)"/><ellipse cx="5.5" cy="15" rx="2.6" ry="1.4" transform="rotate(15 5.5 15)"/><ellipse cx="8" cy="10" rx="2.5" ry="1.3" transform="rotate(40 8 10)"/>
+                      <ellipse cx="36.5" cy="25" rx="2.6" ry="1.4" transform="rotate(35 36.5 25)"/><ellipse cx="37.5" cy="20" rx="2.6" ry="1.4" transform="rotate(15 37.5 20)"/><ellipse cx="36.5" cy="15" rx="2.6" ry="1.4" transform="rotate(-15 36.5 15)"/><ellipse cx="34" cy="10" rx="2.5" ry="1.3" transform="rotate(-40 34 10)"/>
+                    </g>
+                    <path d="M9 13h24v3H9zm2 4h3v15h-3zm8 0h4v15h-4zm9 0h3v15h-3zM7 34h28v4H7zM21 5L8 12h26z" fill="#c99848" stroke="#18130e" stroke-width="1.5"/>
+                  </svg>
+                </div>
+                <img src="assets/cards/GL047.jpg" alt="Leão" class="actor-card" />
+              </div>
+              <div class="example-actor">
+                <div class="actor-token" title="Jogador A">
+                  <svg viewBox="0 0 42 44">
+                    <circle cx="21" cy="14" r="7" fill="#8d8b88" stroke="#18130e" stroke-width="1.6"/>
+                    <path d="M10 40c0-7.8 4.8-12.5 11-12.5s11 4.7 11 12.5z" fill="#8d8b88" stroke="#18130e" stroke-width="1.6"/>
+                    <text x="21" y="38.5" text-anchor="middle" font-family="Pirata One,serif" font-size="12.5" fill="#18130e">1</text>
+                  </svg>
+                </div>
+                <img src="assets/cards/GL034.jpg" alt="4 de Machado" class="actor-card" />
+              </div>
+              <div class="example-actor">
+                <div class="actor-token" title="Jogador B">
+                  <svg viewBox="0 0 42 44">
+                    <circle cx="21" cy="14" r="7" fill="#f27627" stroke="#18130e" stroke-width="1.6"/>
+                    <path d="M10 40c0-7.8 4.8-12.5 11-12.5s11 4.7 11 12.5z" fill="#f27627" stroke="#18130e" stroke-width="1.6"/>
+                    <text x="21" y="38.5" text-anchor="middle" font-family="Pirata One,serif" font-size="12.5" fill="#18130e">2</text>
+                  </svg>
+                </div>
+                <img src="assets/cards/GL035.jpg" alt="5 de Machado" class="actor-card" />
+              </div>
+            </div>
+          </div>
+
+          <div class="example-title">Exemplo 3: (Batalha seguinte com naipe ditado pelo Coliseu)</div>
+          <div class="example-band">
+            <svg class="banner-bg-svg" viewBox="0 0 320 60" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="320" height="60" fill="url(#exGrayGrad)" />
+            </svg>
+            <div class="example-plays">
+              <div class="example-actor">
+                <div class="actor-token" title="Coliseu ditou líder">
+                  <svg viewBox="0 0 36 42"><path d="M5 10h26v4H5zm2 5h4v17H7zm9 0h4v17h-4zm9 0h4v17h-4zM3 34h30v5H3zM18 2L4 9h28z" fill="#c99848" stroke="#18130e" stroke-width="1.8"/></svg>
+                </div>
+                <img src="assets/cards/GL007.jpg" alt="7 de Tridente" class="actor-card" />
+              </div>
+              <div class="example-actor">
+                <div class="actor-token" title="Jogador B vencedor">
+                  <svg viewBox="0 0 42 44">
+                    <g fill="#2d4c24" stroke="#152811" stroke-width="0.6">
+                      <ellipse cx="6.5" cy="23" rx="2.6" ry="1.4" transform="rotate(-35 6.5 23)"/><ellipse cx="5.2" cy="18" rx="2.6" ry="1.4" transform="rotate(-15 5.2 18)"/><ellipse cx="6" cy="13" rx="2.6" ry="1.4" transform="rotate(15 6 13)"/><ellipse cx="8.8" cy="8.5" rx="2.5" ry="1.3" transform="rotate(40 8.8 8.5)"/>
+                      <ellipse cx="35.5" cy="23" rx="2.6" ry="1.4" transform="rotate(35 35.5 23)"/><ellipse cx="36.8" cy="18" rx="2.6" ry="1.4" transform="rotate(15 36.8 18)"/><ellipse cx="36" cy="13" rx="2.6" ry="1.4" transform="rotate(-15 36 13)"/><ellipse cx="33.2" cy="8.5" rx="2.5" ry="1.3" transform="rotate(-40 33.2 8.5)"/>
+                    </g>
+                    <circle cx="21" cy="14" r="7" fill="#f27627" stroke="#18130e" stroke-width="1.6"/>
+                    <path d="M10 40c0-7.8 4.8-12.5 11-12.5s11 4.7 11 12.5z" fill="#f27627" stroke="#18130e" stroke-width="1.6"/>
+                    <text x="21" y="38.5" text-anchor="middle" font-family="Pirata One,serif" font-size="12.5" fill="#18130e">2</text>
+                  </svg>
+                </div>
+                <img src="assets/cards/GL008.jpg" alt="8 de Tridente" class="actor-card" />
+              </div>
+              <div class="example-actor">
+                <div class="actor-token" title="Jogador A">
+                  <svg viewBox="0 0 42 44">
+                    <circle cx="21" cy="14" r="7" fill="#8d8b88" stroke="#18130e" stroke-width="1.6"/>
+                    <path d="M10 40c0-7.8 4.8-12.5 11-12.5s11 4.7 11 12.5z" fill="#8d8b88" stroke="#18130e" stroke-width="1.6"/>
+                    <text x="21" y="38.5" text-anchor="middle" font-family="Pirata One,serif" font-size="12.5" fill="#18130e">1</text>
+                  </svg>
+                </div>
+                <img src="assets/cards/GL019.jpg" alt="9 de Mangual" class="actor-card" />
+              </div>
+            </div>
+            <div class="example-text">
+              Como venceu a anterior, o Coliseu vira 7 de Tridente <strong>definindo Tridente como naipe líder</strong>! Jogador 2 segue com 8 de Tridente; Jogador 1 (sem Tridente) joga 9 de Mangual. Jogador 2 vence e retoma a liderança.
+            </div>
+          </div>
+        </div>
+        <div class="page-num is-right">3</div>
+      </article>
+
+      <!-- PÁGINA 4 -->
+      <article class="manual-page is-last-page">
+        <svg class="page-parchment-svg" viewBox="0 0 101 146" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="0" y="0" width="101" height="146" fill="url(#parchmentGrad)" />
+        </svg>
+        <div class="page-inner">
+          <div class="sec-banner is-mixed">
+            <svg class="banner-bg-svg" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="24" fill="url(#bannerRedGrad)" />
+              <circle cx="242" cy="17" r="2.3" fill="#f5eedf" opacity="0.68" />
+              <circle cx="262" cy="7" r="2.6" fill="#f5eedf" opacity="0.72" />
+            </svg>
+            <span class="banner-text">PONTUAÇÃO (lado A do tabuleiro de glória):</span>
+          </div>
+          <p>
+            Ao fim de cada uma das <strong>4 rodadas</strong>, o <strong>Coliseu participa normalmente</strong> da verificação de maioria nas 4 trilhas (<strong>A</strong>: maior quantidade avança <strong>+1</strong>; <strong>B</strong>: 0 cartas fica parado; <strong>C</strong>: diferença ≤3 recua <strong>-1</strong>, diferença ≥4 recua <strong>-2</strong>). Na pontuação final, a coluna de <strong>1 ponto não é utilizada</strong> (usam-se apenas os espaços <strong>5, 3 e 2</strong>, como em 3 jogadores).
+          </p>
+
+          <div class="attention-box">
+            <svg class="attention-svg" viewBox="0 0 320 50" preserveAspectRatio="none" aria-hidden="true">
+              <polygon points="7,1.5 313,1.5 318.5,7 318.5,43 313,48.5 7,48.5 1.5,43 1.5,7" fill="#fdfbf4" stroke="#b72125" stroke-width="1.6" vector-effect="non-scaling-stroke" />
+            </svg>
+            <div class="attention-content">
+              <span class="attention-label">ATENÇÃO:</span>
+              O Coliseu atua como obstáculo neutro nas trilhas para gerar diferencial e quebrar empates, mas <strong>nunca pode vencer a partida</strong>. Compare os pontos apenas entre os 2 jogadores (desempate: mais trilhas à frente).
+            </div>
+          </div>
+
+          <div class="sec-banner is-mixed" style="margin-top:0.3mm;">
+            <svg class="banner-bg-svg" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="0" y="0" width="300" height="24" fill="url(#bannerRedGrad)" />
+              <circle cx="242" cy="17" r="2.3" fill="#f5eedf" opacity="0.68" />
+              <circle cx="262" cy="7" r="2.6" fill="#f5eedf" opacity="0.72" />
+            </svg>
+            <span class="banner-text">PONTUAÇÃO (lado B do tabuleiro de glória):</span>
+          </div>
+          <p>
+            No Lado B, <strong>apenas os 2 jogadores</strong> possuem cubos na trilha e pontuam (a área do Coliseu apenas retira cartas da rodada e não entra no Caso D):
+          </p>
+
+          <div class="scoring-mini-grid">
+            <div class="scoring-mini-card">
+              <strong>Casos A / B:</strong> diferentes = maior(es) − menor(es); todos iguais = soma tudo.
+            </div>
+            <div class="scoring-mini-card">
+              <strong>Casos C / D:</strong> 1 naipe = qtd.; 0 cartas = iguala o outro jogador.
+            </div>
+          </div>
+
+          <table class="manual-table">
+            <thead>
+              <tr>
+                <th>Fim de Jogo — Modo 2 Jogadores (Lado B)</th>
+                <th>Desempate</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <ul>
+                    <li>Algum jogador atingir <strong>20 pontos ou mais</strong> na trilha de glória; ou</li>
+                    <li>Ao final de <strong>4 rodadas</strong> completas.</li>
+                  </ul>
+                </td>
+                <td style="text-align:center;">
+                  Quem avançou mais na <strong>última rodada</strong> vence (se persistir, vitória compartilhada).
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Quadro de Naipes fiel à contracapa do manual -->
+          <div class="naipes-box">
+            <svg class="attention-svg" viewBox="0 0 320 74" preserveAspectRatio="none" aria-hidden="true">
+              <polygon points="8,1.5 312,1.5 318.5,8 318.5,66 312,72.5 8,72.5 1.5,66 1.5,8" fill="#fcf8ec" stroke="#1a1612" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+            </svg>
+            <div style="position:relative;z-index:1;">
+              <div class="naipes-title">NAIPES:</div>
+              <div class="naipes-grid">
+                <div>
+                  <div class="naipes-icons">
+                    <svg viewBox="0 0 24 24" style="color:#2ea043"><path d="M21 3c-1.8.4-5.2 2.1-7.8 4.7L8.8 12.1l-1.5-1.4-1.6 1.6 1.8 1.8-3.4 3.4a1.5 1.5 0 0 0 2.1 2.1l3.4-3.4 1.8 1.8 1.6-1.6-1.4-1.5 4.4-4.4C18.6 8.1 20.6 4.8 21 3z" fill="currentColor"/></svg>
+                    <svg viewBox="0 0 24 24" style="color:#2ea043"><circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><g transform="translate(3.6 3.6) scale(0.7)"><path d="M21 3c-1.8.4-5.2 2.1-7.8 4.7L8.8 12.1l-1.5-1.4-1.6 1.6 1.8 1.8-3.4 3.4a1.5 1.5 0 0 0 2.1 2.1l3.4-3.4 1.8 1.8 1.6-1.6-1.4-1.5 4.4-4.4C18.6 8.1 20.6 4.8 21 3z" fill="currentColor"/></g><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="#fff" stroke-width="3.5"/><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </div>
+                  Gládio<br />(Verde)
+                </div>
+                <div>
+                  <div class="naipes-icons">
+                    <svg viewBox="0 0 24 24" style="color:#d94141"><path d="M12 2.5L9.8 6h1.2v4.6c-1.6-.2-2.6-.9-2.8-2.2V6H9.2L7.3 3 5.4 6h1v2.6c0 2.4 1.9 4.1 4.6 4.4V21.5h2V13c2.7-.3 4.6-2 4.6-4.4V6h1l-1.9-3-1.9 3h1v2.4c-.2 1.3-1.2 2-2.8 2.2V6h1.2L12 2.5z" fill="currentColor"/></svg>
+                    <svg viewBox="0 0 24 24" style="color:#d94141"><circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><g transform="translate(3.6 3.6) scale(0.7)"><path d="M12 2.5L9.8 6h1.2v4.6c-1.6-.2-2.6-.9-2.8-2.2V6H9.2L7.3 3 5.4 6h1v2.6c0 2.4 1.9 4.1 4.6 4.4V21.5h2V13c2.7-.3 4.6-2 4.6-4.4V6h1l-1.9-3-1.9 3h1v2.4c-.2 1.3-1.2 2-2.8 2.2V6h1.2L12 2.5z" fill="currentColor"/></g><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="#fff" stroke-width="3.5"/><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </div>
+                  Tridente<br />(Vermelho)
+                </div>
+                <div>
+                  <div class="naipes-icons">
+                    <svg viewBox="0 0 24 24" style="color:#2d3139"><path d="M12 2.2l1.4 3.2 3.3-.9-1.1 3.3 3 1.8-3 1.8 1.1 3.3-3.3-.9L12 17l-1.4-3.2-3.3.9 1.1-3.3-3-1.8 3-1.8-1.1-3.3 3.3.9L12 2.2zm-.9 15.1h1.8v2.4h-1.8v-2.4zm-.6 2.8h3v1.9h-3v-1.9z" fill="currentColor"/></svg>
+                    <svg viewBox="0 0 24 24" style="color:#2d3139"><circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><g transform="translate(3.6 3.6) scale(0.7)"><path d="M12 2.2l1.4 3.2 3.3-.9-1.1 3.3 3 1.8-3 1.8 1.1 3.3-3.3-.9L12 17l-1.4-3.2-3.3.9 1.1-3.3-3-1.8 3-1.8-1.1-3.3 3.3.9L12 2.2zm-.9 15.1h1.8v2.4h-1.8v-2.4zm-.6 2.8h3v1.9h-3v-1.9z" fill="currentColor"/></g><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="#fff" stroke-width="3.5"/><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </div>
+                  Mangual<br />(Preto)
+                </div>
+                <div>
+                  <div class="naipes-icons">
+                    <svg viewBox="0 0 24 24" style="color:#1b85c9"><path d="M10.8 2.5h2.4v2.1c2.5-.2 5-1.1 6.8-2.3.9 2.7 1 7.6 0 10.6-1.8-1.2-4.3-2.1-6.8-2.3v10.9h-2.4V10.6c-2.5.2-5 1.1-6.8 2.3-1-3-.9-7.9 0-10.6 1.8 1.2 4.3 2.1 6.8 2.3V2.5z" fill="currentColor"/></svg>
+                    <svg viewBox="0 0 24 24" style="color:#1b85c9"><circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><g transform="translate(3.6 3.6) scale(0.7)"><path d="M10.8 2.5h2.4v2.1c2.5-.2 5-1.1 6.8-2.3.9 2.7 1 7.6 0 10.6-1.8-1.2-4.3-2.1-6.8-2.3v10.9h-2.4V10.6c-2.5.2-5 1.1-6.8 2.3-1-3-.9-7.9 0-10.6 1.8 1.2 4.3 2.1 6.8 2.3V2.5z" fill="currentColor"/></g><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="#fff" stroke-width="3.5"/><line x1="4.5" y1="4.5" x2="19.5" y2="19.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </div>
+                  Machado<br />(Azul)
+                </div>
+                <div>
+                  <div class="naipes-icons">
+                    <svg viewBox="0 0 24 24" style="color:#c48b3b"><path d="M7.2 6.8c.9 0 1.6 1.1 1.6 2.3s-.7 2.1-1.6 2.1-1.6-.9-1.6-2.1.7-2.3 1.6-2.3zm3.2-2.4c1 0 1.7 1.2 1.7 2.6s-.7 2.4-1.7 2.4-1.7-1.1-1.7-2.4.7-2.6 1.7-2.6zm3.3 0c1 0 1.7 1.2 1.7 2.6s-.7 2.4-1.7 2.4-1.7-1.1-1.7-2.4.7-2.6 1.7-2.6zm3.1 2.4c.9 0 1.6 1.1 1.6 2.3s-.7 2.1-1.6 2.1-1.6-.9-1.6-2.1.7-2.3 1.6-2.3zM12 11.4c3.4 0 5.9 2.5 5.9 5.3 0 1.7-1.3 2.8-2.8 2.8-1.1 0-2-.5-3.1-.5s-2 .5-3.1.5c-1.5 0-2.8-1.1-2.8-2.8 0-2.8 2.5-5.3 5.9-5.3z" fill="currentColor"/></svg>
+                  </div>
+                  Leão<br />(Neutro)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="page-num is-left">4</div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

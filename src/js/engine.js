@@ -39,8 +39,8 @@
 
   function buildDeckForPlayers(numPlayers) {
     var catalog = C().CARD_CATALOG;
-    if (numPlayers === 3) {
-      // 3 jogadores: remover todos os 2 e 3 de todos os naipes (8 cartas) e 1 carta de leão (GL050)
+    if (numPlayers === 2 || numPlayers === 3) {
+      // 2 ou 3 jogadores: remover todos os 2 e 3 de todos os naipes (8 cartas) e 1 carta de leão (GL050)
       return catalog.filter(function (card) {
         if (card.type === 'combat' && (card.value === 2 || card.value === 3)) return false;
         if (card.id === 'GL050') return false;
@@ -52,12 +52,14 @@
 
   function dealCardsIntoState(state, cardsPool, rng) {
     var shuffled = shuffleArray(cardsPool, rng || state._rng);
-    var perPlayer = state.numPlayers === 3 ? 13 : 12;
+    var perPlayer = state.numPlayers === 4 ? 12 : 13;
     var cursor = 0;
 
-    for (var i = 0; i < state.numPlayers; i++) {
+    for (var i = 0; i < state.players.length; i++) {
       var hand = shuffled.slice(cursor, cursor + perPlayer);
-      hand.sort(cardSortComparator);
+      if (!state.players[i].isColiseu) {
+        hand.sort(cardSortComparator);
+      }
       state.players[i].hand = hand;
       state.players[i].playArea = makeEmptyPlayArea();
       cursor += perPlayer;
@@ -69,6 +71,46 @@
     state.leadSuit = null;
     state.pendingResolution = null;
     state.lastDiscardedCards = [];
+  }
+
+  /**
+   * Em partidas de 2 jogadores, revela a carta do topo do Monte do Coliseu na arena
+   * no início de cada batalha. Quando `setsLeadSuit` é verdadeiro (após vitória do Coliseu),
+   * a carta revelada também define o naipe líder (exceto Leão, que mantém neutro).
+   */
+  function revealColiseuCardForBattle(state, forcedDeclaredSuit, setsLeadSuit) {
+    if (!state.isTwoPlayer || state.coliseuIdx === null) return null;
+    var coliseu = state.players[state.coliseuIdx];
+    if (!coliseu || coliseu.hand.length === 0) return null;
+
+    var card = coliseu.hand.shift();
+    var declaredSuit = null;
+    if (card.type === 'damaged') {
+      if (forcedDeclaredSuit === card.topSuit || forcedDeclaredSuit === card.bottomSuit) {
+        declaredSuit = forcedDeclaredSuit;
+      } else {
+        var r = typeof state._rng === 'function' ? state._rng() : Math.random();
+        declaredSuit = r < 0.5 ? card.topSuit : card.bottomSuit;
+      }
+    }
+
+    var play = {
+      playerIdx: state.coliseuIdx,
+      card: card,
+      declaredSuit: declaredSuit,
+      playOrder: state.arena.length
+    };
+    state.arena.push(play);
+
+    if (setsLeadSuit) {
+      if (card.type === 'combat') {
+        state.leadSuit = card.suit;
+      } else if (card.type === 'damaged') {
+        state.leadSuit = declaredSuit;
+      }
+    }
+
+    return play;
   }
 
   function cloneState(state) {
@@ -103,23 +145,47 @@
   }
 
   /**
-   * Cria o estado inicial de uma partida de Gladiadores (3 ou 4 jogadores, Lado A ou B).
+   * Cria o estado inicial de uma partida de Gladiadores (2, 3 ou 4 jogadores, Lado A ou B).
    */
   function createGame(config) {
-    var numPlayers = config.numPlayers === 3 ? 3 : 4;
+    var numPlayers = config.numPlayers === 2 ? 2 : config.numPlayers === 3 ? 3 : 4;
+    var isTwoPlayer = numPlayers === 2;
     var boardSide = config.boardSide === 'B' ? 'B' : 'A';
     var rng = typeof config.rng === 'function' ? config.rng : Math.random;
     var defaultColors = C().PLAYER_COLOR_ORDER;
 
     var players = [];
+    var usedColors = {};
     for (var i = 0; i < numPlayers; i++) {
       var pCfg = (config.players && config.players[i]) || {};
+      var color = pCfg.color || defaultColors[i];
+      usedColors[color] = true;
       players.push({
         index: i,
         name: pCfg.name || 'Jogador ' + (i + 1),
-        color: pCfg.color || defaultColors[i],
+        color: color,
         isHuman: pCfg.isHuman !== undefined ? !!pCfg.isHuman : i === 0,
+        isColiseu: false,
         difficulty: pCfg.difficulty || 'estrategico',
+        hand: [],
+        playArea: makeEmptyPlayArea(),
+        tracksA: { gladio: 6, tridente: 6, mangual: 6, machado: 6 },
+        trackB: 5,
+        lastRoundDelta: 0
+      });
+    }
+
+    var coliseuIdx = null;
+    if (isTwoPlayer) {
+      coliseuIdx = 2;
+      var coliseuColor = defaultColors.find(function (c) { return !usedColors[c]; }) || defaultColors[2];
+      players.push({
+        index: coliseuIdx,
+        name: 'Coliseu',
+        color: coliseuColor,
+        isHuman: false,
+        isColiseu: true,
+        difficulty: 'coliseu',
         hand: [],
         playArea: makeEmptyPlayArea(),
         tracksA: { gladio: 6, tridente: 6, mangual: 6, machado: 6 },
@@ -137,6 +203,9 @@
 
     var state = {
       numPlayers: numPlayers,
+      isTwoPlayer: isTwoPlayer,
+      coliseuIdx: coliseuIdx,
+      coliseuLeadsBattle: false,
       boardSide: boardSide,
       totalRounds: numPlayers === 3 ? 3 : 4,
       sideBTarget: numPlayers === 3 ? 15 : 20,
@@ -169,6 +238,9 @@
     if (!config.skipInitialDeal) {
       var deck = buildDeckForPlayers(numPlayers);
       dealCardsIntoState(state, deck, rng);
+      if (isTwoPlayer) {
+        revealColiseuCardForBattle(state, null, false);
+      }
     }
 
     return state;
@@ -427,8 +499,18 @@
     };
 
     if (offSuitCards.length >= 2) {
-      state.phase = 'CHOOSE_OFFSUIT_CARD';
-      state.currentPlayerIdx = winnerIdx;
+      if (state.isTwoPlayer && winnerIdx === state.coliseuIdx) {
+        var suitOrder = C().SUITS;
+        var sortedOff = offSuitCards.slice().sort(function (a, b) {
+          if (b.card.value !== a.card.value) return b.card.value - a.card.value;
+          return suitOrder.indexOf(a.card.suit) - suitOrder.indexOf(b.card.suit);
+        });
+        state.pendingResolution.chosenOffsuitPlayOrder = sortedOff[0].playOrder;
+        state.phase = 'BATTLE_RESOLVED';
+      } else {
+        state.phase = 'CHOOSE_OFFSUIT_CARD';
+        state.currentPlayerIdx = winnerIdx;
+      }
     } else {
       state.phase = 'BATTLE_RESOLVED';
     }
@@ -474,7 +556,7 @@
       }
     }
 
-    if (state.arena.length < state.numPlayers) {
+    if (state.arena.length < state.players.length) {
       state.currentPlayerIdx = (state.currentPlayerIdx + 1) % state.numPlayers;
     } else {
       resolveBattleSteps2And3(state);
@@ -510,7 +592,6 @@
   function scoreRound(state) {
     var suits = C().SUITS;
     var players = state.players;
-    var numPlayers = state.numPlayers;
 
     if (state.boardSide === 'A') {
       var suitBreakdowns = [];
@@ -521,7 +602,7 @@
         var maxCount = Math.max.apply(null, counts);
         var entries = [];
 
-        for (var i = 0; i < numPlayers; i++) {
+        for (var i = 0; i < players.length; i++) {
           var count = counts[i];
           var delta = 0;
           if (maxCount > 0) {
@@ -561,11 +642,13 @@
       };
     }
 
-    // Lado B: avaliar primeiro jogadores com cartas (Casos A, B, C), depois jogadores sem cartas (Caso D)
+    // Lado B: avaliar primeiro competidores com cartas (Casos A, B, C), depois sem cartas (Caso D)
+    // Em 2 jogadores, o Coliseu não pontua nem participa da Trilha B.
     var playerEntries = [];
     var nonEmptyDeltas = [];
 
-    for (var pIdx = 0; pIdx < numPlayers; pIdx++) {
+    for (var pIdx = 0; pIdx < players.length; pIdx++) {
+      if (players[pIdx].isColiseu) continue;
       var area = players[pIdx].playArea;
       var suitCounts = {};
       var present = [];
@@ -650,7 +733,7 @@
       entry.after = afterB;
     }
 
-    var targetReached = players.some(function (p) { return p.trackB >= state.sideBTarget; });
+    var targetReached = players.some(function (p) { return !p.isColiseu && p.trackB >= state.sideBTarget; });
     var triggersGameOver = targetReached || state.round >= state.totalRounds;
 
     return {
@@ -666,16 +749,17 @@
    * Calcula a classificação final da partida (incluindo ranking denso do Lado A e desempates).
    */
   function computeFinalStandings(state) {
-    var numPlayers = state.numPlayers;
+    var totalEntities = state.players.length;
     var suits = C().SUITS;
 
     if (state.boardSide === 'A') {
-      var pointSlots = numPlayers === 3 ? [5, 3, 2] : [5, 3, 2, 1];
+      var pointSlots = state.numPlayers === 4 ? [5, 3, 2, 1] : [5, 3, 2];
       var perPlayer = state.players.map(function (p) {
         return {
           playerIdx: p.index,
           name: p.name,
           color: p.color,
+          isColiseu: !!p.isColiseu,
           totalPoints: 0,
           trackResults: {}
         };
@@ -692,7 +776,7 @@
         }
         uniqueDesc.sort(function (a, b) { return b - a; });
 
-        for (var pIdx = 0; pIdx < numPlayers; pIdx++) {
+        for (var pIdx = 0; pIdx < totalEntities; pIdx++) {
           var pos = positions[pIdx];
           var denseRank = uniqueDesc.indexOf(pos);
           var pts = pointSlots[denseRank] !== undefined ? pointSlots[denseRank] : 0;
@@ -705,11 +789,12 @@
         }
       }
 
-      // Contagem pairwise de trilhas à frente entre empatados por pontuação
-      var rows = perPlayer.map(function (item) {
+      // Contagem pairwise de trilhas à frente apenas entre competidores empatados por pontuação
+      var competitorItems = perPlayer.filter(function (item) { return !item.isColiseu; });
+      var rows = competitorItems.map(function (item) {
         var aheadCount = 0;
         var behindCount = 0;
-        var tiedPeers = perPlayer.filter(function (other) {
+        var tiedPeers = competitorItems.filter(function (other) {
           return other.playerIdx !== item.playerIdx && other.totalPoints === item.totalPoints;
         });
         for (var t = 0; t < tiedPeers.length; t++) {
@@ -758,6 +843,7 @@
       return {
         boardSide: 'A',
         rows: rows,
+        allRows: perPlayer,
         winners: winners.map(function (w) { return w.playerIdx; }),
         sharedVictory: sharedVictory,
         tiebreakApplied: tiebreakApplied
@@ -765,15 +851,17 @@
     }
 
     // Lado B
-    var rowsB = state.players.map(function (p) {
-      return {
-        playerIdx: p.index,
-        name: p.name,
-        color: p.color,
-        totalPoints: p.trackB,
-        lastRoundDelta: p.lastRoundDelta
-      };
-    });
+    var rowsB = state.players
+      .filter(function (p) { return !p.isColiseu; })
+      .map(function (p) {
+        return {
+          playerIdx: p.index,
+          name: p.name,
+          color: p.color,
+          totalPoints: p.trackB,
+          lastRoundDelta: p.lastRoundDelta
+        };
+      });
 
     rowsB.sort(function (a, b) {
       if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
@@ -884,16 +972,25 @@
     });
 
     if (!isEndOfRound) {
-      state.leaderIdx = winnerIdx;
-      state.currentPlayerIdx = winnerIdx;
+      var coliseuWon = state.isTwoPlayer && winnerIdx === state.coliseuIdx;
+      var nextLeader = coliseuWon
+        ? (state.leaderIdx + 1) % state.numPlayers
+        : winnerIdx;
+      state.coliseuLeadsBattle = false;
+      state.leaderIdx = nextLeader;
+      state.currentPlayerIdx = nextLeader;
       state.battleNumber += 1;
       state.phase = 'PLAYING_BATTLE';
+      if (state.isTwoPlayer) {
+        revealColiseuCardForBattle(state, null, coliseuWon);
+        state.coliseuLeadsBattle = !!(coliseuWon && state.leadSuit !== null);
+      }
       return state;
     }
 
     // Fim de rodada: todos descartam a última carta da mão para a pilha de descarte
     var discardedLast = [];
-    for (var p = 0; p < state.numPlayers; p++) {
+    for (var p = 0; p < state.players.length; p++) {
       var lastCard = state.players[p].hand.pop();
       if (lastCard) {
         state.discardPile.push(lastCard);
@@ -938,7 +1035,7 @@
     // Recolhe todas as cartas em jogo (áreas de jogo + descarte + 2 cartas fora da rodada)
     var suits = C().SUITS;
     var pool = [];
-    for (var i = 0; i < state.numPlayers; i++) {
+    for (var i = 0; i < state.players.length; i++) {
       for (var s = 0; s < suits.length; s++) {
         var areaArr = state.players[i].playArea[suits[s]];
         for (var c = 0; c < areaArr.length; c++) {
@@ -952,6 +1049,10 @@
     pool = pool.concat(state.discardPile, state.unusedCards);
 
     dealCardsIntoState(state, pool, rngOverride || state._rng);
+    state.coliseuLeadsBattle = false;
+    if (state.isTwoPlayer) {
+      revealColiseuCardForBattle(state, null, false);
+    }
     state.lastRoundSummary = null;
     state.phase = 'PLAYING_BATTLE';
     return state;
@@ -970,7 +1071,7 @@
       seen[card.id] = (seen[card.id] || 0) + 1;
     }
 
-    for (var i = 0; i < state.numPlayers; i++) {
+    for (var i = 0; i < state.players.length; i++) {
       var p = state.players[i];
       p.hand.forEach(addCard);
       for (var s = 0; s < suits.length; s++) {
@@ -981,7 +1082,7 @@
     state.discardPile.forEach(addCard);
     state.unusedCards.forEach(addCard);
 
-    var expectedTotal = state.numPlayers === 3 ? 41 : 50;
+    var expectedTotal = state.numPlayers === 4 ? 50 : 41;
     var duplicates = Object.keys(seen).filter(function (id) { return seen[id] !== 1; });
 
     return {
@@ -997,6 +1098,7 @@
     makeEmptyPlayArea: makeEmptyPlayArea,
     buildDeckForPlayers: buildDeckForPlayers,
     createGame: createGame,
+    revealColiseuCardForBattle: revealColiseuCardForBattle,
     cloneState: cloneState,
     getHandCount: getHandCount,
     getPlayAreaCount: getPlayAreaCount,

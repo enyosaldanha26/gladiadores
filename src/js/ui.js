@@ -37,6 +37,14 @@
   var prevArenaLen = 0;
 
   function getSeatLayout(state, viewerIdx) {
+    if (state.isTwoPlayer) {
+      return {
+        bl: viewerIdx,
+        tl: state.coliseuIdx,
+        tr: 1 - viewerIdx,
+        br: null
+      };
+    }
     var n = state.numPlayers;
     if (n === 3) {
       return {
@@ -135,7 +143,7 @@
           });
         });
 
-        var slotPts = state.numPlayers === 3 ? [5, 3, 2] : [5, 3, 2, 1];
+        var slotPts = state.numPlayers === 4 ? [5, 3, 2, 1] : [5, 3, 2];
         Object.keys(scoreGroups).forEach(function (rankStr) {
           var rank = Number(rankStr);
           var listS = scoreGroups[rankStr];
@@ -162,6 +170,7 @@
           : p.trackB;
       };
       state.players.forEach(function (p) {
+        if (p.isColiseu) return;
         var val = getVisualTrackB(p);
         var clamped = Math.max(1, Math.min(30, val));
         if (!groupsB[clamped]) groupsB[clamped] = [];
@@ -315,21 +324,26 @@
     var classes =
       'player-box' +
       (isViewer ? ' is-viewer' : '') +
+      (player.isColiseu ? ' is-coliseu' : '') +
       (isTurn ? ' is-turn' : '') +
       (isWinner ? ' is-winner' : '');
 
     var isSelfNamed = player.name.trim().toLowerCase() === 'você';
-    var displayName = isViewer
-      ? (isSelfNamed ? 'Você' : esc(player.name) + ' (Você)')
-      : esc(player.name);
+    var displayName = player.isColiseu
+      ? '🏛️ Coliseu'
+      : isViewer
+        ? (isSelfNamed ? 'Você' : esc(player.name) + ' (Você)')
+        : esc(player.name);
 
-    var roleBase = isViewer
-      ? 'Sua Área'
-      : player.isHuman
-        ? 'Humano'
-        : player.difficulty === 'casual'
-          ? 'Bot Casual'
-          : 'Bot Estratégico';
+    var roleBase = player.isColiseu
+      ? 'Desafiante Neutro'
+      : isViewer
+        ? 'Sua Área'
+        : player.isHuman
+          ? 'Humano'
+          : player.difficulty === 'casual'
+            ? 'Bot Casual'
+            : 'Bot Estratégico';
 
     var override = animState && animState.boardOverride;
     var visualTrackB =
@@ -338,11 +352,11 @@
         : player.trackB;
 
     var roleText = pColor.name + ' • ' + roleBase;
-    if (!isViewer && state.boardSide === 'B') {
+    if (!isViewer && !player.isColiseu && state.boardSide === 'B') {
       roleText += ' • ' + visualTrackB + ' pts';
     }
 
-    var isFirst = state.firstPlayerIdx === player.index;
+    var isFirst = !player.isColiseu && state.firstPlayerIdx === player.index;
     var stateBadge = '';
     if (isWinner) {
       stateBadge = '<span class="winner-pill">🏆 Venceu!</span>';
@@ -356,15 +370,20 @@
               ? '● Sua vez'
               : '● Na vez';
       stateBadge = '<span class="turn-pill">' + turnTxt + '</span>';
+    } else if (player.isColiseu) {
+      stateBadge = '<span class="coliseu-pill">Arena</span>';
     }
 
     var pendingPlayAreaCount = getPendingPlayAreaElimsForPlayer(state, player.index, animState).length;
-    var footerHtml = isViewer
-      ? (animState && (animState.stage === 'ROUND_SCORING' || animState.stage === 'GAME_OVER_SCORING') && state.boardSide === 'B'
-          ? 'Posição na Trilha B: <strong>' + visualTrackB + ' ponto(s)</strong>'
-          : computePlayerTacticalSummary(state, player))
-      : 'Coletadas: <strong>' + (E().getTotalPlayAreaCount(player) + pendingPlayAreaCount) + '</strong> carta(s)' +
-        (state.boardSide === 'B' ? ' • Trilha B: <strong>' + visualTrackB + ' pts</strong>' : '');
+    var footerHtml = player.isColiseu
+      ? 'Coletadas: <strong>' + (E().getTotalPlayAreaCount(player) + pendingPlayAreaCount) + '</strong> carta(s) • ' +
+        (state.boardSide === 'A' ? 'Disputa maiorias nas trilhas' : 'Retira cartas do duelo')
+      : isViewer
+        ? (animState && (animState.stage === 'ROUND_SCORING' || animState.stage === 'GAME_OVER_SCORING') && state.boardSide === 'B'
+            ? 'Posição na Trilha B: <strong>' + visualTrackB + ' ponto(s)</strong>'
+            : computePlayerTacticalSummary(state, player))
+        : 'Coletadas: <strong>' + (E().getTotalPlayAreaCount(player) + pendingPlayAreaCount) + '</strong> carta(s)' +
+          (state.boardSide === 'B' ? ' • Trilha B: <strong>' + visualTrackB + ' pts</strong>' : '');
 
     return (
       '<div class="' + classes + '" data-player-box="' + player.index + '">' +
@@ -381,7 +400,7 @@
             (isFirst
               ? '<span class="fp-helm-badge" title="Carta de Primeiro Jogador desta rodada"><img src="' + C().FIRST_PLAYER_IMG + '" alt="1º" />1º</span>'
               : '') +
-            '<span class="opp-hand-pill" title="Cartas na mão"><img src="' + C().CARD_BACK_IMG + '" alt="Mão" />' + player.hand.length + '</span>' +
+            '<span class="opp-hand-pill" title="' + (player.isColiseu ? 'Cartas restantes no Monte do Coliseu' : 'Cartas na mão') + '"><img src="' + C().CARD_BACK_IMG + '" alt="Mão" />' + player.hand.length + '</span>' +
           '</div>' +
         '</div>' +
         renderPlayAreaGrid(state, player, animState) +
@@ -552,12 +571,35 @@
     // Garante arena normal visível fora da narração de pontuação
     renderArenaNarration(state, null);
 
+    var orderPillEl = document.querySelector('.arena-order-pill');
+    if (orderPillEl) {
+      orderPillEl.textContent = state.isTwoPlayer ? '⚔️ Coliseu → 1º → 2º' : '↻ Sentido Horário';
+      orderPillEl.title = state.isTwoPlayer
+        ? 'Coliseu abre a batalha sem definir naipe; depois jogam Líder e Desafiante'
+        : 'Ordem das jogadas em sentido horário';
+    }
+
     var leadEl = document.getElementById('arena-lead-status');
     if (state.leadSuit) {
       var meta = C().SUIT_META[state.leadSuit];
+      if (state.isTwoPlayer && state.coliseuLeadsBattle) {
+        leadEl.innerHTML =
+          C().getSuitSvg(state.leadSuit, false) +
+          '<span>🏛️ Coliseu ditou o Naipe Líder: <strong>' + esc(meta.name) + ' (' + esc(meta.colorName) + ')</strong></span>';
+      } else {
+        leadEl.innerHTML =
+          C().getSuitSvg(state.leadSuit, false) +
+          '<span>Naipe Líder: <strong>' + esc(meta.name) + ' (' + esc(meta.colorName) + ')</strong></span>';
+      }
+    } else if (state.isTwoPlayer && state.arena.length === 1 && state.players[state.arena[0].playerIdx].isColiseu) {
+      var colArenaPlay = state.arena[0];
+      var colCardLabel =
+        colArenaPlay.card.type === 'damaged' && colArenaPlay.declaredSuit
+          ? 'Arma Danificada [' + C().SUIT_META[colArenaPlay.declaredSuit].name + ']'
+          : colArenaPlay.card.name;
       leadEl.innerHTML =
-        C().getSuitSvg(state.leadSuit, false) +
-        '<span>Naipe Líder: <strong>' + esc(meta.name) + ' (' + esc(meta.colorName) + ')</strong></span>';
+        '<span>🏛️ Coliseu abriu <strong>' + esc(colCardLabel) + '</strong> — <strong>' +
+        esc(state.players[state.leaderIdx].name) + '</strong> define o naipe líder</span>';
     } else {
       var hasLionOnly = state.arena.length > 0;
       leadEl.innerHTML = hasLionOnly
@@ -577,7 +619,7 @@
     document.getElementById('discard-count').textContent = visibleDiscard + ' descarte';
 
     var rowEl = document.getElementById('arena-cards-row');
-    rowEl.classList.toggle('is-3p', state.numPlayers === 3);
+    rowEl.classList.toggle('is-3p', state.players.length === 3);
 
     var arenaByPlayer = {};
     state.arena.forEach(function (play) {
@@ -615,13 +657,26 @@
       !!res &&
       (!animState || stage === 'STEP_3_COLLECT_HIGHLIGHT' || stage === 'STEP_3_COLLECT_FLY');
 
+    var slotOrder = state.isTwoPlayer
+      ? [state.coliseuIdx, state.leaderIdx, (state.leaderIdx + 1) % state.numPlayers]
+      : (function () {
+          var arr = [];
+          for (var si = 0; si < state.numPlayers; si++) arr.push((state.leaderIdx + si) % state.numPlayers);
+          return arr;
+        })();
+
     var slotsHtml = '';
-    for (var slotIdx = 0; slotIdx < state.numPlayers; slotIdx++) {
-      var pIdx = (state.leaderIdx + slotIdx) % state.numPlayers;
+    for (var slotIdx = 0; slotIdx < slotOrder.length; slotIdx++) {
+      var pIdx = slotOrder[slotIdx];
       var player = state.players[pIdx];
       var pColor = C().PLAYER_COLORS[player.color] || C().PLAYER_COLORS.cinza;
       var play = arenaByPlayer[pIdx];
-      var orderBadge = '<span class="arena-order-num">' + (slotIdx + 1) + 'º</span>';
+      var orderBadgeText = player.isColiseu
+        ? '🏛️'
+        : state.isTwoPlayer
+          ? slotIdx + 'º'
+          : (slotIdx + 1) + 'º';
+      var orderBadge = '<span class="arena-order-num">' + orderBadgeText + '</span>';
 
       if (!play) {
         var isNext = state.phase === 'PLAYING_BATTLE' && state.currentPlayerIdx === pIdx;
@@ -771,9 +826,24 @@
       if (cur.isHuman) {
         banner.classList.add('is-highlight');
         if (state.leadSuit) {
+          if (state.isTwoPlayer && state.coliseuLeadsBattle && state.arena.length === 1) {
+            textEl.innerHTML =
+              'Sua vez, <strong>' + esc(cur.name) + '</strong>: o Coliseu venceu a anterior e ditou <strong>' +
+              esc(C().SUIT_META[state.leadSuit].name) + '</strong> como naipe líder — siga o naipe ou jogue Leão / Arma Danificada.';
+          } else {
+            textEl.innerHTML =
+              'Sua vez, <strong>' + esc(cur.name) + '</strong>: siga o naipe <strong>' +
+              esc(C().SUIT_META[state.leadSuit].name) + '</strong> ou jogue Leão / Arma Danificada.';
+          }
+        } else if (state.isTwoPlayer && state.arena.length === 1 && state.players[state.arena[0].playerIdx].isColiseu) {
+          var colPlay = state.arena[0];
+          var colCardTxt =
+            colPlay.card.type === 'damaged' && colPlay.declaredSuit
+              ? 'Arma Danificada [' + C().SUIT_META[colPlay.declaredSuit].name + ']'
+              : colPlay.card.name;
           textEl.innerHTML =
-            'Sua vez, <strong>' + esc(cur.name) + '</strong>: siga o naipe <strong>' +
-            esc(C().SUIT_META[state.leadSuit].name) + '</strong> ou jogue Leão / Arma Danificada.';
+            'Sua vez, <strong>' + esc(cur.name) + '</strong>: o Coliseu abriu <strong>' +
+            esc(colCardTxt) + '</strong> — escolha qualquer carta para definir o naipe líder.';
         } else {
           textEl.innerHTML =
             'Sua vez, <strong>' + esc(cur.name) + '</strong>: escolha qualquer carta para iniciar/definir o naipe líder.';
@@ -895,7 +965,8 @@
     }
 
     var mySuitCards = state.players[viewerIdx].playArea[suit];
-    if (state.arena.length === 0 && mySuitCards.length > 0) {
+    var isOpeningTurn = state.isTwoPlayer ? state.arena.length === 1 : state.arena.length === 0;
+    if (isOpeningTurn && mySuitCards.length > 0) {
       return 'Se você vencer sem cartas de ' + esc(suitName) + ' na arena, eliminará seu <strong>' + esc(mySuitCards[0].name) + '</strong>.';
     }
     return 'Se não houver ' + esc(suitName) + ' na arena, eliminará a menor carta de ' + esc(suitName) + ' da área de jogo do vencedor.';
@@ -1008,10 +1079,12 @@
   function renderGameScreen(state, viewerIdx, selectedDamagedId, handlers, animState) {
     // HUD
     document.getElementById('hud-round').textContent = 'Rodada ' + state.round + '/' + state.totalRounds;
-    var totalBattles = state.numPlayers === 3 ? 12 : 11;
+    var totalBattles = state.numPlayers === 4 ? 11 : 12;
     document.getElementById('hud-battle').textContent = 'Batalha ' + state.battleNumber + '/' + totalBattles;
     document.getElementById('hud-board').textContent =
-      state.boardSide === 'A' ? 'Lado A' : 'Lado B (Meta ' + state.sideBTarget + ' pts)';
+      state.boardSide === 'A'
+        ? (state.isTwoPlayer ? 'Lado A (2J)' : 'Lado A')
+        : 'Lado B (Meta ' + state.sideBTarget + ' pts)';
 
     var turnPlayer = state.players[state.currentPlayerIdx];
     var turnEl = document.getElementById('hud-turn-indicator');
@@ -1035,9 +1108,14 @@
     document.getElementById('glory-board-img').src = boardImg;
     document.getElementById('zoomed-board-img').src = boardImg;
 
-    var show3pMask = state.boardSide === 'A' && state.numPlayers === 3;
-    document.getElementById('board-3p-mask').hidden = !show3pMask;
-    document.getElementById('zoomed-board-3p-mask').hidden = !show3pMask;
+    var show3pMask = state.boardSide === 'A' && (state.numPlayers === 2 || state.numPlayers === 3);
+    var maskLabel = state.numPlayers === 2 ? '2J' : '3J';
+    var maskEl = document.getElementById('board-3p-mask');
+    var zoomMaskEl = document.getElementById('zoomed-board-3p-mask');
+    maskEl.setAttribute('data-label', maskLabel);
+    zoomMaskEl.setAttribute('data-label', maskLabel);
+    maskEl.hidden = !show3pMask;
+    zoomMaskEl.hidden = !show3pMask;
 
     renderBoardCubes(document.getElementById('glory-cubes-layer'), state, animState);
     if (!document.getElementById('modal-board-zoom').hidden) {
@@ -1306,8 +1384,10 @@
         html += '<th>' + C().getSuitSvg(s, false) + ' ' + C().SUIT_META[s].name + '</th>';
       });
       html += '<th>Total Projetado</th></tr></thead><tbody>';
-      standings.rows.forEach(function (r) {
-        html += '<tr><td>' + renderCubeChip(r.color, false) + ' ' + esc(r.name) + '</td>';
+      var rowsA = standings.allRows || standings.rows;
+      rowsA.forEach(function (r) {
+        var rowName = r.isColiseu ? '🏛️ Coliseu (Arena)' : r.name;
+        html += '<tr><td>' + renderCubeChip(r.color, false) + ' ' + esc(rowName) + '</td>';
         C().SUITS.forEach(function (s) {
           var tr = r.trackResults[s];
           html += '<td>Casa ' + (tr.position + 1) + ' (' + tr.points + ' pts)</td>';
@@ -1445,6 +1525,17 @@
         });
         html += '<td><strong>' + row.totalPoints + ' pts</strong></td></tr>';
       });
+      if (state.isTwoPlayer && standings.allRows) {
+        var colRow = standings.allRows.find(function (r) { return r.isColiseu; });
+        if (colRow) {
+          html += '<tr style="opacity:0.78"><td>—</td><td>' + renderCubeChip(colRow.color, false) + ' 🏛️ Coliseu (Arena)</td>';
+          C().SUITS.forEach(function (s) {
+            var ctr = colRow.trackResults[s];
+            html += '<td>' + ctr.points + ' pts <span style="color:#a9997d">(casa ' + (ctr.position + 1) + ')</span></td>';
+          });
+          html += '<td><strong>' + colRow.totalPoints + ' pts</strong></td></tr>';
+        }
+      }
       html += '</tbody></table>';
     } else {
       html += '<table class="summary-table"><thead><tr><th>Pos.</th><th>Gladiador</th><th>Pontuação Final</th><th>Avanço na Última Rodada</th></tr></thead><tbody>';
@@ -1549,10 +1640,11 @@
       '<h3>Componentes e Preparação</h3>' +
       '<ul>' +
         '<li><strong>Baralho (50 cartas):</strong> 40 cartas de combate (1 a 10 de Gládio, Tridente, Mangual e Machado), 6 cartas duplas de Arma Danificada e 4 cartas de Leão (11).</li>' +
+        '<li><strong>Para 2 jogadores (Duelo no Coliseu):</strong> usa o baralho de 41 cartas (sem <strong>2 e 3</strong> e com <strong>3 Leões</strong>). São <strong>13 cartas</strong> para cada jogador, <strong>13 cartas</strong> no Monte do Coliseu e <strong>2 cartas</strong> fora da rodada, em <strong>4 rodadas</strong>.</li>' +
         '<li><strong>Para 3 jogadores:</strong> removem-se todos os <strong>2 e 3</strong> dos quatro naipes (8 cartas) e <strong>1 Leão</strong>. Cada jogador recebe <strong>13 cartas</strong> e <strong>2 cartas</strong> ficam fora da rodada. Partida em <strong>3 rodadas</strong>.</li>' +
         '<li><strong>Para 4 jogadores:</strong> usam-se todas as <strong>50 cartas</strong>. Cada jogador recebe <strong>12 cartas</strong> e <strong>2 cartas</strong> ficam fora da rodada. Partida em <strong>4 rodadas</strong>.</li>' +
-        '<li><strong>Tabuleiro Lado A:</strong> 1 cubo de cada jogador na <strong>7ª coluna</strong> demarcada de cada uma das 4 trilhas.</li>' +
-        '<li><strong>Tabuleiro Lado B:</strong> 1 cubo de cada jogador no <strong>espaço 5</strong>.</li>' +
+        '<li><strong>Tabuleiro Lado A:</strong> 1 cubo de cada jogador (e do Coliseu em 2J) na <strong>7ª coluna</strong> demarcada de cada uma das 4 trilhas.</li>' +
+        '<li><strong>Tabuleiro Lado B:</strong> 1 cubo de cada jogador no <strong>espaço 5</strong> (o Coliseu não usa cubo no Lado B).</li>' +
       '</ul>' +
       '<p>Cada rodada termina quando todos ficam com apenas <strong>1 carta na mão</strong> (ela é descartada antes da pontuação).</p>',
     battle:
@@ -1573,6 +1665,17 @@
         '<li><strong>Atenção:</strong> se o próprio jogador que jogou a Arma Danificada vencer a batalha e não houver alvo na arena, o efeito se aplica mesmo contra a própria área de jogo!</li>' +
         '<li><strong>Naipe líder sem combate:</strong> se o naipe líder foi definido por uma Arma Danificada e ninguém jogou Leão nem combate daquele naipe, vence a última Arma Danificada declarada no naipe líder.</li>' +
       '</ul>',
+    mode2p:
+      '<h3>Modo Competitivo — 2 Jogadores (Duelo Completo)</h3>' +
+      '<p>O duelo para 2 jogadores preserva 100% do core estratégico de <strong>Gladiadores</strong> usando o baralho de <strong>41 cartas</strong> (sem 2 e 3, com 3 Leões) e introduzindo um 3º monte neutro: o <strong>Monte do Coliseu</strong>.</p>' +
+      '<ul>' +
+        '<li><strong>Preparação e Rodadas:</strong> cada jogador recebe <strong>13 cartas</strong>, o <strong>Monte do Coliseu</strong> recebe <strong>13 cartas</strong> e <strong>2 cartas</strong> ficam fora da rodada. A partida é disputada em <strong>4 rodadas</strong> (alternando o 1º jogador a cada rodada: Jogador A → Jogador B → Jogador A → Jogador B).</li>' +
+        '<li><strong>Abertura do Coliseu:</strong> antes de cada batalha, o Coliseu vira 1 carta aberta na arena <strong>sem definir o naipe líder</strong> (se for Arma Danificada, sorteia-se qual dos dois naipes fica voltado para o centro). O Líder define o naipe líder normalmente (ou joga Leão) e o Desafiante joga por último.</li>' +
+        '<li><strong>Retorno do Coliseu como Líder:</strong> se o <strong>Coliseu vencer a batalha</strong>, ele coleta as cartas normalmente para a sua área e, na <strong>batalha seguinte</strong>, a carta que ele virar <strong>define o naipe líder</strong> (salvo Leão), obrigando ambos os jogadores a seguir o naipe; a vez de agir passa ao outro jogador.</li>' +
+        '<li><strong>Tabuleiro Lado A:</strong> o Coliseu usa um cubo neutro nas 4 trilhas e disputa maiorias, pontuando nas casas <strong>5 / 3 / 2</strong> (sem coluna de 1 pt) — porém o Coliseu é neutro e <strong>nunca vence a partida</strong>.</li>' +
+        '<li><strong>Tabuleiro Lado B:</strong> meta de <strong>20 pontos</strong> (ou 4 rodadas). Apenas os 2 jogadores pontuam e usam cubos na Trilha B; o Coliseu apenas disputa batalhas e retira cartas da rodada.</li>' +
+      '</ul>' +
+      '<p style="margin-top:14px;"><a href="manual-2-jogadores.html" target="_blank" class="btn btn-secondary" style="text-decoration:none;">Abrir Manual Ilustrado 2J (Imprimir / PDF)</a></p>',
     sideA:
       '<h3>Pontuação — Tabuleiro Lado A</h3>' +
       '<p><strong>Fim de cada rodada (por naipe):</strong></p>' +
@@ -1581,8 +1684,8 @@
         '<li><strong>Nenhuma carta do naipe:</strong> permanece onde está (<strong>0</strong>).</li>' +
         '<li><strong>Menos cartas que a maioria (pelo menos 1):</strong> diferença ≤ 3 recua <strong>-1</strong>; diferença ≥ 4 recua <strong>-2</strong>.</li>' +
       '</ul>' +
-      '<p><strong>Fim de jogo (após 3 rodadas em 3J / 4 rodadas em 4J):</strong></p>' +
-      '<p>Em cada trilha, os cubos pontuam da direita para a esquerda: <strong>5, 3, 2, 1</strong> pontos (em 3 jogadores não se usa a coluna 1). Em caso de empate na trilha, todos dividem a mesma casa de pontos e o próximo distinto ocupa o espaço seguinte.</p>' +
+      '<p><strong>Fim de jogo (após 3 rodadas em 3J / 4 rodadas em 2J e 4J):</strong></p>' +
+      '<p>Em cada trilha, os cubos pontuam da direita para a esquerda: <strong>5, 3, 2, 1</strong> pontos (em 2 e 3 jogadores não se usa a coluna 1). Em caso de empate na trilha, todos dividem a mesma casa de pontos e o próximo distinto ocupa o espaço seguinte.</p>' +
       '<p><strong>Desempate final:</strong> quem estiver à frente em mais trilhas vence; se persistir, vitória compartilhada!</p>',
     sideB:
       '<h3>Pontuação — Tabuleiro Lado B</h3>' +
@@ -1593,7 +1696,7 @@
         '<li><strong>Caso C — Apenas 1 naipe na área:</strong> pontua igual ao número de cartas desse naipe.</li>' +
         '<li><strong>Caso D — Nenhuma carta na área:</strong> pontua igual ao jogador que mais pontuou nessa rodada!</li>' +
       '</ul>' +
-      '<p><strong>Fim de jogo:</strong> quando alguém atingir <strong>15+ pts</strong> (3J) ou <strong>20+ pts</strong> (4J), ou ao fim de 3/4 rodadas. Desempate: maior avanço na última rodada.</p>',
+      '<p><strong>Fim de jogo:</strong> quando alguém atingir <strong>15+ pts</strong> (3J) ou <strong>20+ pts</strong> (2J e 4J), ou ao fim de 3/4 rodadas. Desempate: maior avanço na última rodada.</p>',
     credits:
       '<h3>Gladiadores — Créditos Oficiais</h3>' +
       '<ul>' +
